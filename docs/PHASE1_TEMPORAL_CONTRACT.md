@@ -1,7 +1,9 @@
 # Phase 1 — temporal prediction contract
 
-Phase 0 is frozen. This document defines the plasticity timing that Phase 1
-must implement before `v2-002` is a scientific experiment.
+Phase 0 is frozen. This contract is implemented in `NeuralSphere`
+(`_open_prediction`, `_open_prediction_state`). The kernel does not invent
+a next-signal target. `v2-002` is the plastic run; `v2-002-frozen` is the
+frozen control on the same stream.
 
 The Phase 1 question remains:
 
@@ -97,17 +99,16 @@ External prediction MSE (environment `prediction_mismatch`) remains an
 **experiment measurement**, not the plasticity target, unless we later
 choose to inject it as a fact signal through an external socket.
 
-## Implementation notes (do not change Phase 0 to do these)
+## Implementation notes
 
-- Delete the `incoming[0].payload` fallback.
-- Compute \(P_t\) after `H` updates, from \(H_t\).
-- Persist/hash the open prediction per module.
-- Unit test: two-step sequence \(X_0, X_1\) on one sphere. After step 0,
-  \(W_{\mathrm{pred}}\) is unchanged by the predictive term. After step 1,
-  the predictive update uses \(P_0 = W_{\mathrm{pred}} H_0\) and
-  \(e_1 = P_0 - X_1\).
-- Twin test with `flags.plasticity=true` only after that unit test passes.
-- Then, and only then, `v2-002` is allowed as a scientific run.
+Implemented locally on `NeuralSphere`. `_open_prediction` and
+`_open_prediction_state` are checkpointed and hashed via `state_tensors`.
+The kernel no longer supplies `incoming[0].payload` as a fake next target.
+
+Unit tests in `tests/test_phase1_plasticity.py` cover: first activation does
+not update \(W_{\mathrm{pred}}\); second activation uses \(P_0-X_1\) with
+\(P_0=W_{\mathrm{pred}}H_0\); checkpoint between activations matches a
+continuous twin.
 
 ## What Phase 1 is not
 

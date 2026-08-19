@@ -1,0 +1,38 @@
+{
+  "name": "v2-002",
+  "phase": 1,
+  "seed": 42,
+  "source_hash": "3bdcd3cd9d57414431db90f315e12b8bbd97f3ae4737e8cdf06bf849b56ea4ef",
+  "protocol_hash": "9f6c94b2ea5e41c75f225c678b6006fb1b22a8c891aa235752d4b5c2de7fd6a0",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "a5fea25f061d34882700489c96d14647ee748966412a624765f44e234ee65ea6",
+  "end_state_hash": "ac84c8ccd2d7b7ca2ae3c8ef1e52607050ffb388853bea476a349afab089e1b0",
+  "end_trace_hash": "3da66eba86480d8387b024ea38f0ec677a4c528633b69a39844acbe2b56f8b66",
+  "clock": 385,
+  "created_utc": "2026-08-19T07:45:10.347930+00:00",
+  "metrics": {
+    "t": 64.0,
+    "prediction_mse": 0.8792439249400391,
+    "prediction_mse_tail": 1.0507489060100756
+  },
+  "telemetry": {
+    "tick": 385,
+    "signal_count": 12272,
+    "queue_depth": 33,
+    "module_count": 10,
+    "parameter_count": 1924000,
+    "connection_count": 34,
+    "structural_ops": 0,
+    "latency_ticks": 5,
+    "dropped_signals": 0
+  },
+  "diagnostics": {
+    "cpu_seconds": 0.6077968992176466,
+    "memory_bytes": 7736000
+  },
+  "modules": 10,
+  "connections": 34,
+  "trace_events": 18943
+}

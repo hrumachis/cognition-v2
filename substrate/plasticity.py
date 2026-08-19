@@ -5,7 +5,7 @@ Each sphere updates from locally available information:
     ΔΘ_i = U_i(H_i, S_in, S_out, S_modulatory, Δt)
 
 Initial mechanisms:
-- local next-signal prediction
+- local next-*activation* prediction (stored P_{t-1} vs this X_t)
 - reconstruction of the current input
 - correlation / Hebbian-like updates
 - homeostatic activity regulation
@@ -48,21 +48,27 @@ class LocalPlasticity:
         H_pre: torch.Tensor,
         H_post: torch.Tensor,
         x_in: torch.Tensor | None,
-        actual_next: torch.Tensor | None,
+        prediction_due: torch.Tensor | None,
+        prediction_state_due: torch.Tensor | None,
+        actual: torch.Tensor | None,
     ) -> None:
         cfg = self.config
         if not cfg.enabled:
             return
 
-        # --- next-signal prediction (local) ---
-        if actual_next is not None and actual_next.shape == W_pred.shape[0:1]:
-            pred = W_pred @ H_pre
-            err = pred - actual_next
-            # W_pred: (N, N), grad = err ⊗ H_pre
-            grad = torch.outer(err, H_pre)
-            W_pred -= cfg.lr_pred * _clip(grad, cfg.max_delta)
+        # Next-activation prediction. Uses the stored P_{t-1} and H_{t-1},
+        # scored against this activation's X_t. No invented target.
+        if (
+            prediction_due is not None
+            and prediction_state_due is not None
+            and actual is not None
+        ):
+            err = prediction_due - actual
+            if err.numel() == prediction_state_due.numel():
+                grad = torch.outer(err, prediction_state_due)
+                W_pred -= cfg.lr_pred * _clip(grad, cfg.max_delta)
 
-        # --- reconstruct current input from pre-state ---
+        # Reconstruct current input from the pre-update state.
         if x_in is not None and x_in.numel() == W_x.shape[1]:
             recon = W_x @ H_pre
             rerr = recon - x_in

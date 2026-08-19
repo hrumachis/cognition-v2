@@ -49,6 +49,8 @@ Wall-clock CPU, wall latency, OS memory and machine load are external diagnostic
 
 Undrained `env.output` payloads (`kernel._last_outputs`) are part of external-interface state. They are checkpointed and hashed. A restored organism must still owe the environment the same outputs.
 
+Open next-activation predictions (`_open_prediction`, `_open_prediction_state`) live on the sphere, not in the kernel. They are checkpointed and hashed. The kernel must not invent a prediction target from the current incoming payload.
+
 Logical latency ticks (`last_input_tick`, `last_output_tick`) are part of checkpoint state. A restored organism must emit the same telemetry as a continuous twin.
 
 Experiment manifests freeze `source_hash` and `protocol_hash` at run start, before the organism is constructed.

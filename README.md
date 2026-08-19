@@ -22,7 +22,14 @@ python main.py validate
 pytest
 ```
 
-`v2-001` is Phase 0 (frozen). `experiments/protocols/v2-002.yaml` turns on local plasticity and is not scientific until `docs/PHASE1_TEMPORAL_CONTRACT.md` is implemented.
+`v2-001` is Phase 0 (frozen). Phase 1 is local next-activation prediction:
+
+```bash
+python main.py run experiments/v2-002.yaml
+python main.py run experiments/protocols/v2-002-frozen.yaml
+```
+
+The frozen protocol is the P0 control on the same stream. See `docs/PHASE1_TEMPORAL_CONTRACT.md`.
 
 ## Phase 0 must pass first
 

@@ -75,6 +75,10 @@ class NeuralSphere(Module):
         self.port_gain = torch.ones(n_points, device=device, dtype=dtype)
         self._plasticity = LocalPlasticity(plasticity or PlasticityConfig())
         self._pending_x: torch.Tensor | None = None
+        self._open_prediction: torch.Tensor | None = None
+        self._open_prediction_state: torch.Tensor | None = None
+        self._prediction_due: torch.Tensor | None = None
+        self._prediction_state_due: torch.Tensor | None = None
 
     def accumulate_input(self, projected: torch.Tensor) -> None:
         if projected.numel() != self.n_points:
@@ -100,7 +104,6 @@ class NeuralSphere(Module):
     def activate(
         self, incoming: Sequence[Signal], ctx: ActivationContext
     ) -> List[EmissionRequest]:
-        self._last_H = self.H.detach().clone()
         x = self._pending_x
         if x is None:
             x = torch.zeros(self.n_points, device=self.device, dtype=self.dtype)
@@ -111,11 +114,23 @@ class NeuralSphere(Module):
                     n = min(sig.payload.numel(), self.n_points)
                     acc[:n] += sig.payload[:n]
                 x = acc * self.port_gain
+        self._last_H = self.H.detach().clone()
         self._last_input = x.detach().clone()
-        self._last_prediction = (self.W_pred @ self.H).detach().clone()
+        # Due prediction is from the previous activation of *this* sphere.
+        self._prediction_due = (
+            None if self._open_prediction is None else self._open_prediction.detach().clone()
+        )
+        self._prediction_state_due = (
+            None
+            if self._open_prediction_state is None
+            else self._open_prediction_state.detach().clone()
+        )
         self.H = self.dynamics(x)
         self._pending_x = None
         self._activation_count += 1
+        # P_t from post-update H, with W_pred as it stands *before* the delayed update.
+        self._open_prediction = (self.W_pred @ self.H).detach().clone()
+        self._open_prediction_state = self.H.detach().clone()
 
         external = any(
             socket.startswith("env.") or socket.startswith("kernel.")
@@ -141,14 +156,27 @@ class NeuralSphere(Module):
         return requests
 
     def apply_plasticity(self, ctx: PlasticityContext) -> None:
+        del ctx
         if self.frozen or not self._plasticity.config.enabled:
             return
-        actual = ctx.actual_next
+        actual = self._last_input
         if actual is not None and actual.numel() != self.n_points:
             padded = torch.zeros(self.n_points, device=self.device, dtype=self.dtype)
             n = min(actual.numel(), self.n_points)
             padded[:n] = actual[:n]
             actual = padded
+        due_p = self._prediction_due
+        due_h = self._prediction_state_due
+        if due_p is not None and due_p.numel() != self.n_points:
+            padded = torch.zeros(self.n_points, device=self.device, dtype=self.dtype)
+            n = min(due_p.numel(), self.n_points)
+            padded[:n] = due_p[:n]
+            due_p = padded
+        if due_h is not None and due_h.numel() != self.n_points:
+            padded = torch.zeros(self.n_points, device=self.device, dtype=self.dtype)
+            n = min(due_h.numel(), self.n_points)
+            padded[:n] = due_h[:n]
+            due_h = padded
         self._plasticity.update(
             W_h=self.W_h,
             W_x=self.W_x,
@@ -157,8 +185,20 @@ class NeuralSphere(Module):
             H_pre=self._last_H,
             H_post=self.H,
             x_in=self._last_input,
-            actual_next=actual,
+            prediction_due=due_p,
+            prediction_state_due=due_h,
+            actual=actual,
         )
+        self._prediction_due = None
+        self._prediction_state_due = None
+
+    def reset_state(self) -> None:
+        super().reset_state()
+        self._open_prediction = None
+        self._open_prediction_state = None
+        self._prediction_due = None
+        self._prediction_state_due = None
+        self._pending_x = None
 
     def parameters(self) -> Dict[str, torch.Tensor]:
         return {
@@ -173,6 +213,8 @@ class NeuralSphere(Module):
         tensors = super().state_tensors()
         if self._last_input is not None:
             tensors["_last_input"] = self._last_input
-        if self._last_prediction is not None:
-            tensors["_last_prediction"] = self._last_prediction
+        if self._open_prediction is not None:
+            tensors["_open_prediction"] = self._open_prediction
+        if self._open_prediction_state is not None:
+            tensors["_open_prediction_state"] = self._open_prediction_state
         return tensors

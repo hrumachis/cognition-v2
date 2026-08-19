@@ -27,7 +27,10 @@ Phase 0 must pass before any later phase is scientifically meaningful.
 
 `experiments/v2-001.yaml` is Phase 0. Phase 0 is frozen.
 
-`experiments/protocols/v2-002.yaml` is Phase 1 and must not be treated as a scientific run until the temporal contract in `docs/PHASE1_TEMPORAL_CONTRACT.md` is implemented. The current plasticity path still scores a “next” target against the current incoming payload.
+Phase 1 enables local plasticity with next-activation prediction
+(`docs/PHASE1_TEMPORAL_CONTRACT.md`). Compare `experiments/v2-002.yaml`
+(plastic) against `experiments/protocols/v2-002-frozen.yaml` (identical
+stream, frozen weights). No global reward. No routing or Workbench yet.
 
 ## External measurements (not kernel rewards)
 

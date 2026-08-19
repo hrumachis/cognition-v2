@@ -119,11 +119,6 @@ def complete_state_hash(kernel: Any) -> str:
             ).encode(),
             tensor_digest(conn.weights),
         )
-    pending = getattr(kernel, "_pending_actuals", {}) or {}
-    for mid in sorted(pending):
-        tensor = pending[mid]
-        if tensor is not None:
-            _update(hasher, f"pending:{mid}".encode(), tensor_digest(tensor))
     for index, payload in enumerate(getattr(kernel, "_last_outputs", []) or []):
         _update(hasher, f"xout:{index}".encode(), tensor_digest(payload))
     for sig in kernel.scheduler.snapshot_queue():

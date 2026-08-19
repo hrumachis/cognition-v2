@@ -78,7 +78,6 @@ class Kernel:
         self._generator = torch.Generator(device="cpu")
         self._generator.manual_seed(config.seed)
         self._last_outputs: List[torch.Tensor] = []
-        self._pending_actuals: Dict[int, torch.Tensor] = {}
 
     @property
     def clock(self) -> int:
@@ -469,14 +468,13 @@ class Kernel:
                 state_hash=tensor_hex(module.H),
             )
             if self.flags.plasticity:
-                actual = self._pending_actuals.pop(module.id, incoming[0].payload)
                 module.apply_plasticity(
                     PlasticityContext(
                         tick=tick,
                         dt=1,
                         last_input=getattr(module, "_last_input", None),
                         last_output=module.H,
-                        actual_next=actual,
+                        actual_next=None,
                     )
                 )
                 self.traces.record(tick, "weights", module=module.name)
