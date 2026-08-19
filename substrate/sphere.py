@@ -13,9 +13,9 @@ import torch
 
 from kernel.permissions import Field, Origin
 from kernel.signal import EmissionRequest, Signal, payload_is_safe
-from kernel.sockets import SOCKET_ACCESS, Access
+from kernel.sockets import ENV_OUTPUT, SOCKET_ACCESS, Access
+from substrate.plasticity import LocalPlasticity, PlasticityConfig, _clip
 from substrate.module import ActivationContext, Module, PlasticityContext
-from substrate.plasticity import LocalPlasticity, PlasticityConfig
 
 
 def _spectral_scale(
@@ -100,6 +100,10 @@ class NeuralSphere(Module):
         # differently. Internal destinations still emit H.
         self.W_act: Dict[str, torch.Tensor] = {}
         self.b_act: Dict[str, torch.Tensor] = {}
+        self._act_seed = int(generator.initial_seed())
+        self._act_seq = 0
+        self._act_H: torch.Tensor | None = None
+        self._act_eps: torch.Tensor | None = None
         self._route_feat: torch.Tensor | None = None
         self._route_logits: torch.Tensor | None = None
         self._route_chosen: torch.Tensor | None = None
@@ -213,13 +217,64 @@ class NeuralSphere(Module):
         self.b_act[socket_name] = torch.zeros(n, device=self.device, dtype=self.dtype)
 
     def payload_for(self, dest_socket: str) -> torch.Tensor:
-        """Y_s = clamp(W_s H + b_s) for emit sockets; H for internal dests."""
+        """Y_s = clamp(W_s H + b_s) for emit sockets; H for internal dests.
+
+        env.output may add exploration ε and cache (H, ε) for a later
+        goal-relative update. Other emit sockets are unperturbed.
+        """
         legal = SOCKET_ACCESS.get(dest_socket)
         if legal is not None and Access.EMIT in legal:
             self.ensure_actuator(dest_socket)
             y = self.W_act[dest_socket] @ self.H + self.b_act[dest_socket]
+            if dest_socket == ENV_OUTPUT:
+                y = self._explore_env_output(y)
             return torch.clamp(y, -1.0, 1.0).detach().clone()
         return self.H.detach().clone()
+
+    def _explore_env_output(self, y: torch.Tensor) -> torch.Tensor:
+        cfg = self._plasticity.config
+        sigma = float(cfg.actuator_exploration)
+        if sigma <= 0:
+            if float(cfg.lr_goal_actuator) > 0:
+                self._act_H = self.H.detach().clone()
+                self._act_eps = torch.zeros_like(y)
+            return y
+        self._act_seq += 1
+        gen = torch.Generator(device="cpu")
+        gen.manual_seed((self._act_seed + self._act_seq * 104729) & 0xFFFFFFFF)
+        eps = torch.zeros_like(y)
+        dims = int(cfg.actuator_action_dims)
+        n = y.numel() if dims <= 0 else min(y.numel(), max(0, dims))
+        if n > 0:
+            noise = torch.randn(n, generator=gen, dtype=torch.float32) * sigma
+            eps[:n] = noise.to(device=y.device, dtype=y.dtype)
+        self._act_H = self.H.detach().clone()
+        self._act_eps = eps.detach().clone()
+        return y + eps
+
+    def apply_actuator_progress(self, progress: float) -> None:
+        """Local: s = ||e_t||^2 - ||e_{t+1}||^2 credits the last env.output ε.
+
+        Updates only the env.output head. Not a kernel reward.
+        """
+        cfg = self._plasticity.config
+        eta = float(cfg.lr_goal_actuator)
+        if not cfg.enabled or eta <= 0:
+            return
+        if self.frozen:
+            return
+        if self._act_H is None or self._act_eps is None:
+            return
+        self.ensure_actuator(ENV_OUTPUT)
+        w = self.W_act[ENV_OUTPUT]
+        b = self.b_act[ENV_OUTPUT]
+        h = self._act_H
+        eps = self._act_eps
+        if h.numel() != w.shape[1] or eps.numel() != w.shape[0]:
+            return
+        s = float(progress)
+        w += eta * _clip(s * torch.outer(eps, h), cfg.max_delta)
+        b += eta * _clip(s * eps, cfg.max_delta)
 
     def apply_plasticity(self, ctx: PlasticityContext) -> None:
         del ctx
@@ -287,6 +342,8 @@ class NeuralSphere(Module):
         self._route_feat = None
         self._route_logits = None
         self._route_chosen = None
+        self._act_H = None
+        self._act_eps = None
 
     def ensure_router(self, n_routes: int, generator: torch.Generator | None = None) -> None:
         """One learned score per outgoing internal route. Input is [H; P]."""
@@ -395,11 +452,22 @@ class NeuralSphere(Module):
             tensors["_route_logits"] = self._route_logits
         if self._route_chosen is not None:
             tensors["_route_chosen"] = self._route_chosen
+        if self._act_seq:
+            tensors["_act_seq"] = torch.tensor(
+                [self._act_seq], device=self.device, dtype=self.dtype
+            )
+        if self._act_H is not None:
+            tensors["_act_H"] = self._act_H
+        if self._act_eps is not None:
+            tensors["_act_eps"] = self._act_eps
         return tensors
 
     def load_tensors(self, tensors: Dict[str, torch.Tensor]) -> None:
         packed = dict(tensors)
         ema = packed.pop("_route_ema_l", None)
+        act_seq = packed.pop("_act_seq", None)
+        act_h = packed.pop("_act_H", None)
+        act_eps = packed.pop("_act_eps", None)
         act_keys = [key for key in packed if key.startswith("W_act:") or key.startswith("b_act:")]
         for key in act_keys:
             value = packed.pop(key)
@@ -414,5 +482,11 @@ class NeuralSphere(Module):
         super().load_tensors(packed)
         if ema is not None:
             self._route_ema_l = float(torch.as_tensor(ema).reshape(-1)[0].item())
+        if act_seq is not None:
+            self._act_seq = int(torch.as_tensor(act_seq).reshape(-1)[0].item())
+        if act_h is not None:
+            self._act_H = act_h.to(device=self.device, dtype=self.dtype)
+        if act_eps is not None:
+            self._act_eps = act_eps.to(device=self.device, dtype=self.dtype)
         if self.W_r is not None:
             self.is_router = True

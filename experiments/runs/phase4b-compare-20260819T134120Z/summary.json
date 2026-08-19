@@ -1,0 +1,50 @@
+{
+  "lr_pred": 0.001,
+  "lr_goal_actuator": 0.001,
+  "actuator_exploration": 0.05,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    11,
+    21,
+    42,
+    73,
+    101
+  ],
+  "n_triples": 10,
+  "online": {
+    "mean_dist_F": 1.3200005604838165,
+    "mean_dist_R": 1.318497362259546,
+    "mean_dist_A": 1.3185096342639102,
+    "mean_reach_F": 0.0,
+    "mean_reach_R": 0.0,
+    "mean_reach_A": 0.0,
+    "mean_delta_dist_AR": 3.546841347080668e-05,
+    "positive_dist_AR": 5,
+    "mean_delta_reach_AR": 0.0,
+    "positive_reach_AR": 0,
+    "mean_progress_A": -0.009607177454745397,
+    "mean_eff_A": 0.0
+  },
+  "transfer": {
+    "mean_dist_F": 1.6883753968722204,
+    "mean_dist_R": 1.6883753968722204,
+    "mean_dist_A": 1.6881878867935018,
+    "mean_reach_F": 0.1,
+    "mean_reach_R": 0.1,
+    "mean_reach_A": 0.1,
+    "mean_delta_dist_AR": 0.0001267563081504747,
+    "positive_dist_AR": 5,
+    "mean_delta_reach_AR": 0.0,
+    "positive_reach_AR": 0,
+    "mean_progress_A": -0.003934335228041164,
+    "mean_eff_A": 0.06262486969272067
+  },
+  "source_hash": "88d307dd037585f71f56971046240f39b4ee77fbacc5cffdb55124492df51ca8",
+  "created_utc": "2026-08-19T13:46:53.936708+00:00",
+  "question": "Can the organism pursue a local target by acting and learning from progress?",
+  "method": "matched F/R/A reach; same seed/weights/topology/stream/lr_pred; F frozen actuator; R exploration only; A goal-relative env.output update; transfer implants W_act,b_act into a fresh organism with learners off on unseen target_seed=99"
+}

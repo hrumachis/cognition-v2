@@ -33,6 +33,10 @@ class PlasticityConfig:
     homeostatic_rate: float = 0.0
     homeostatic_target: float = 0.3
     max_delta: float = 1.0e-2
+    # Goal-relative env.output actuator. Defaults 0 so P0–P4A are unchanged.
+    lr_goal_actuator: float = 0.0
+    actuator_exploration: float = 0.0
+    actuator_action_dims: int = 0
 
 
 class LocalPlasticity:

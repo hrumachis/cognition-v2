@@ -78,9 +78,19 @@ programs no; graph edits 0; self-construction **not tested**. See
 Phase 4A returns Workbench and environment outcomes as facts
 (`kernel.workbench.result`, `env.state` parity target) and gives
 external sockets independent identity-init heads. No instruction
-transducer. No F/R/A comparison until valid edits exist. Do not force
-CREATE. The later decisive comparison is adaptive vs random valid edits
-(A>R), not merely A>F.
+transducer. No F/R/A structural comparison until valid edits exist. Do
+not force CREATE. The later structural comparison is adaptive vs random
+valid edits (A>R), not merely A>F.
+
+Phase 4B is micro-goal reaching (`docs/PHASE4B_REACH.md`). `ReachEnv`
+supplies position and target as facts. The last `env.output` of an inner
+window is the action. A local update \(\Delta W_a=\eta s\varepsilon H^\top\)
+with \(s=\|e_t\|^2-\|e_{t+1}\|^2\) adapts only the `env.output` head.
+Defaults \(\eta=\sigma=0\). Arms F/R/A; claim is A>R. `lr_pred` stays
+`0.001`. No GoalManager. `python main.py compare-phase4b`.
+**Phase 4B is NEGATIVE, scientifically valid:** A vs R Δ distance ≈ 0
+(5/10); 0 online reaches. Do not tune \(\eta\) or \(\sigma\). See
+`docs/PHASE4B_RESULTS.md`.
 
 ## External measurements (not kernel rewards)
 

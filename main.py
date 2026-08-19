@@ -53,6 +53,10 @@ def main(argv: list[str] | None = None) -> int:
         "compare-phase4",
         help="matched frozen topology vs CREATE/CONNECT/CLONE/RETIRE; lr_pred stays 0.001",
     )
+    sub.add_parser(
+        "compare-phase4b",
+        help="matched F/R/A reach actuators (frozen vs random vs adaptive); lr_pred stays 0.001",
+    )
     args = parser.parse_args(argv)
     if args.cmd == "run":
         return run_protocol(args.protocol)
@@ -76,6 +80,10 @@ def main(argv: list[str] | None = None) -> int:
         return run_comparison()
     if args.cmd == "compare-phase4":
         from experiments.phase4_compare import run_comparison
+
+        return run_comparison()
+    if args.cmd == "compare-phase4b":
+        from experiments.phase4b_compare import run_comparison
 
         return run_comparison()
     return 2
@@ -137,21 +145,29 @@ def _plasticity_from_protocol(spec: Dict[str, Any], enabled: bool) -> Plasticity
         homeostatic_rate=float(raw.get("homeostatic_rate", 0.0)),
         homeostatic_target=float(raw.get("homeostatic_target", 0.3)),
         max_delta=float(raw.get("max_delta", 1.0e-2)),
+        lr_goal_actuator=float(raw.get("lr_goal_actuator", 0.0)),
+        actuator_exploration=float(raw.get("actuator_exploration", 0.0)),
+        actuator_action_dims=int(raw.get("actuator_action_dims", 0)),
     )
 
 
 def simulate(organism: Organism, env: Any, ticks: int, inner: int) -> list[dict]:
+    last_only = bool(getattr(env, "one_action_per_step", False))
     obs = env.reset()
     organism.inject(obs)
     metrics_rows: list[dict] = []
     for step_i in range(ticks):
         outputs = organism.step(inner_ticks=inner)
-        for payload in outputs:
+        chosen = outputs[-1:] if last_only and outputs else outputs
+        for payload in chosen:
             events = env.receive(payload)
             for event in events:
                 fact = getattr(event, "payload", None)
                 if fact is not None:
                     organism.inject_state(fact)
+                data = getattr(event, "data", None) or {}
+                if "progress" in data:
+                    organism.apply_actuator_progress(float(data["progress"]))
         row = {"step": step_i, **env.metrics()}
         metrics_rows.append(row)
         if env.done():

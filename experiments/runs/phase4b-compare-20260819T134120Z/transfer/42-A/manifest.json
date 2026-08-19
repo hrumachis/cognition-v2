@@ -1,0 +1,15 @@
+{
+  "name": "p4b-T-42-A",
+  "phase": 4,
+  "seed": 42,
+  "source_hash": "88d307dd037585f71f56971046240f39b4ee77fbacc5cffdb55124492df51ca8",
+  "protocol_hash": "249950c16cec26407b74d640498717f7e23de7b50e01d4ad4a7ffe8119f688b3",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "40e7793a41e27f3e42baf581b79a6bd242226947907cd101d54295af204f0765",
+  "end_state_hash": "32f75442a3cb6be485f6b8ae9d5e976d1a958d422692b15c0d0184492829c952",
+  "end_trace_hash": "58bc359cddb69000ab5ff49228b7937668d94517ac36aa90ef7c11ace67c686f",
+  "clock": 769,
+  "created_utc": "2026-08-19T13:45:48.774412+00:00"
+}

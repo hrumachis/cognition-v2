@@ -1,0 +1,33 @@
+# Phase 4B arm A — adaptive goal-relative env.output actuator. lr_pred stays 0.001.
+name: v2-006-A
+phase: 4
+seed: 42
+ticks: 128
+inner_ticks: 6
+organism:
+  cores: [100, 100, 100]
+  middles: [200, 200, 500, 500]
+  input_size: 100
+  output_size: 100
+  meta_size: 100
+  max_middle: 10
+features:
+  plasticity: true
+  learned_routing: false
+  workbench_create: false
+plasticity:
+  lr_pred: 0.001
+  lr_r: 0
+  lr_recon: 0
+  lr_hebb: 0
+  homeostatic_rate: 0
+  lr_goal_actuator: 0.001
+  actuator_exploration: 0.05
+  actuator_action_dims: 2
+routing:
+  mode: fixed
+environment:
+  type: reach
+  length: 128
+  max_step: 0.1
+  reach_radius: 0.12

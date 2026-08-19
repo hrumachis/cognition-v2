@@ -69,8 +69,21 @@ python main.py compare-phase4
 
 Results: `docs/PHASE4_RESULTS.md`. Developmental-1 did not produce valid
 programs (0 graph edits); self-construction is **not tested**. Phase 4A
-closes the actuator/consequence loop with Workbench and env facts. Do
-not run F/R/A until valid edits occur.
+closes the actuator/consequence loop with Workbench and env facts.
+
+Phase 4B is micro-goal reaching (`docs/PHASE4B_REACH.md`):
+
+```bash
+python main.py run experiments/v2-006-F.yaml
+python main.py run experiments/v2-006-R.yaml
+python main.py run experiments/v2-006-A.yaml
+python main.py compare-phase4b
+```
+
+F frozen actuator, R exploration only, A goal-relative update. The
+claim is A>R. `lr_pred` still `0.001`. No GoalManager. Results:
+`docs/PHASE4B_RESULTS.md`. Phase 4B is a valid negative (A vs R tied;
+0 online reaches).
 
 ## Phase 0 must pass first
 

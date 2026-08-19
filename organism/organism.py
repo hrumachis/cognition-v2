@@ -41,6 +41,13 @@ class Organism:
             return
         self.kernel.inject_external("env.state", vec)
 
+    def apply_actuator_progress(self, progress: float) -> None:
+        """Credit the last env.output action with goal-relative progress s."""
+        out = self.output_module
+        apply = getattr(out, "apply_actuator_progress", None)
+        if callable(apply):
+            apply(float(progress))
+
     def step(self, inner_ticks: int = 8) -> list[torch.Tensor]:
         self.kernel.run(inner_ticks)
         return self.kernel.drain_outputs()
