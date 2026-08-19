@@ -1,0 +1,26 @@
+{
+  "name": "v2-001",
+  "phase": 0,
+  "seed": 42,
+  "clock": 193,
+  "metrics": {
+    "t": 32.0,
+    "prediction_mse": 0.6883691714869605,
+    "prediction_mse_tail": 0.9287507052117205
+  },
+  "resources": {
+    "tick": 193,
+    "cpu_seconds": 0.27308619988616556,
+    "memory_bytes": 7728000,
+    "signal_count": 6113,
+    "queue_depth": 34,
+    "module_count": 10,
+    "parameter_count": 1924000,
+    "latency_ticks": 0,
+    "connection_count": 34,
+    "structural_ops": 0
+  },
+  "modules": 10,
+  "connections": 34,
+  "trace_events": 7877
+}
