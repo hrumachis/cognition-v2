@@ -68,7 +68,18 @@ class ConstructionEnv(Environment):
         hit = pred == parity
         if hit:
             self.parity_hits += 1
-        return [EnvEvent(kind="task_outcome", data={"hit": hit, "parity": parity})]
+        # Organism-visible fact is the actual parity target after the answer,
+        # not a hit/reward scalar. Experimenter metrics still use hit.
+        vec = self._zeros()
+        width = max(1, self.input_size // (self.n_bits + 1))
+        vec[:width] = 1.0 if parity else -1.0
+        return [
+            EnvEvent(
+                kind="task_outcome",
+                payload=vec,
+                data={"parity": parity, "hit": hit},
+            )
+        ]
 
     def metrics(self) -> Dict[str, float]:
         return {

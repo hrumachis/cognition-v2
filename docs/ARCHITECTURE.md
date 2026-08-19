@@ -63,14 +63,18 @@ Computation is not strictly feed-forward: a module may emit 0..n signals after a
 
 Internal sockets carry module↔module traffic. External sockets are directional:
 
-- subscribe only: `env.input`, `env.state`, `kernel.telemetry`, `kernel.resources`, `kernel.timing`
+- subscribe only: `env.input`, `env.state`, `kernel.telemetry`, `kernel.resources`, `kernel.timing`, `kernel.workbench.result`
 - emit only: `env.output`, `kernel.workbench`
 
 A sphere may propose `emit → env.output`; the socket layer decides whether that write capability exists. Kernel delivery to an explicit destination still requires a subscription.
 
+`kernel.workbench.result` carries Workbench occurrence facts to the requester on the next tick. `env.state` may carry optional environmental facts (for parity, the actual target after an answer). Neither is a reward.
+
 ## Neural spheres
 
 A sphere is a bounded leaky-tanh recurrent module with \(N\) interface points, trainable \(W_h, W_x, W_{pred}, b\), a per-point retention vector \(r\in[0,1]\), and a port gain. Literal 3D geometry is not used. \(r_i=1-\lambda\) recovers the original scalar leak. Phase 3 may adapt \(r\) from local prediction error; that is not a Memory type.
+
+External emit sockets have independent heads \(Y_s=W_s H+b_s\), identity-initialized, so `env.output` and `kernel.workbench` need not share one serialization of \(H\). Internal destinations still emit \(H\). This is interface machinery, not a Strategy or Construction module.
 
 Output, when learned routing is on, also has \(W_r, b_r\): one score per outgoing internal edge from \([H;P]\), not from \(H[:k]\). Phase 0/1 keep fixed flood. Only Output routes in Phase 2.
 
@@ -92,7 +96,7 @@ must be an integer. Direction, per-line signed weights \(w_i \in [-1,1]\), and f
 
 ## Workbench
 
-Immutable. The organism may submit a small binary program (`CREATE CONNECT DISCONNECT CLONE RESIZE COMPOSE RETIRE FREEZE UNFREEZE INSPECT`). Each op is permission-checked and phase-flagged. Neural payloads are affine-mapped to bytes; malformed blobs stop at the first undecodable boundary. Duplicate `(source, dest, sockets)` edges are refused. Program modules checkpoint `pc`, call stack, and delay. `COMPOSE` installs an emitting pipeline wrapper. See `docs/WORKBENCH.md`. Program modules execute a second, computational ISA (`READ WRITE ADD … EMIT CALL RETURN`).
+Immutable. The organism may submit a small binary program (`CREATE CONNECT DISCONNECT CLONE RESIZE COMPOSE RETIRE FREEZE UNFREEZE INSPECT`). Each op is permission-checked and phase-flagged. Neural payloads are affine-mapped to bytes; malformed blobs stop at the first undecodable boundary. Duplicate `(source, dest, sockets)` edges are refused. Program modules checkpoint `pc`, call stack, and delay. `COMPOSE` installs an emitting pipeline wrapper. Socket submissions return a `kernel.workbench.result` fact on the next tick. See `docs/WORKBENCH.md`. Program modules execute a second, computational ISA (`READ WRITE ADD … EMIT CALL RETURN`). There is no instruction transducer yet.
 
 ## Plasticity
 

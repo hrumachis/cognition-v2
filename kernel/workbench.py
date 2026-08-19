@@ -7,7 +7,9 @@ Every structural change is permission-checked, feature-flagged, and traced.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence
+
+import torch
 
 from kernel.errors import FeatureDisabled, PermissionDenied, ProtectedViolation
 from kernel.permissions import Field, Origin, WorkbenchOp
@@ -32,6 +34,29 @@ if TYPE_CHECKING:
     from substrate.module import Module
 
 
+# kernel.workbench.result payload. Facts about what occurred, not a reward.
+# Crop/pad on delivery like any other external signal.
+WB_FACT_DECODE_VALID = 0
+WB_FACT_OPCODE = 1
+WB_FACT_EXECUTION_OK = 2
+WB_FACT_FAILURE_STAGE = 3
+WB_FACT_CREATED_ID = 4
+WB_FACT_CONNECTION_ID = 5
+WB_FACT_MODULE_DELTA = 6
+WB_FACT_CONNECTION_DELTA = 7
+WB_FACT_DIM = 8
+WB_OPCODE_SCALE = 32.0
+WB_ID_SCALE = 64.0
+WB_STAGE_SCALE = 4.0
+
+# failure_stage: 0 none, 1 decode, 2 unrecognized opcode, 3 permission, 4 execution
+FAILURE_NONE = 0
+FAILURE_DECODE = 1
+FAILURE_UNRECOGNIZED = 2
+FAILURE_PERMISSION = 3
+FAILURE_EXECUTION = 4
+
+
 @dataclass
 class WorkbenchResult:
     op: str
@@ -39,6 +64,7 @@ class WorkbenchResult:
     detail: str
     created_id: Optional[int] = None
     data: Dict[str, Any] = field(default_factory=dict)
+    failure_stage: int = FAILURE_NONE
 
 
 class Workbench:
@@ -57,7 +83,7 @@ class Workbench:
                 requester=requester_id,
                 detail=detail,
             )
-            return [WorkbenchResult("DECODE", False, detail)]
+            return [WorkbenchResult("DECODE", False, detail, failure_stage=FAILURE_DECODE)]
 
         if len(blob) > MAX_BLOB_BYTES:
             return _reject(f"blob length {len(blob)} exceeds MAX_BLOB_BYTES {MAX_BLOB_BYTES}")
@@ -76,7 +102,12 @@ class Workbench:
         requester = k.registry.get(requester_id) if requester_id else None
         k.permissions.check_workbench_requester(requester)
         if inst.opcode not in STRUCTURAL_OPS:
-            return WorkbenchResult(inst.opcode.name, False, "not a structural opcode")
+            return WorkbenchResult(
+                inst.opcode.name,
+                False,
+                "not a structural opcode",
+                failure_stage=FAILURE_UNRECOGNIZED,
+            )
         op = WorkbenchOp[inst.opcode.name]
         try:
             k.permissions.check_feature(op, k.flags)
@@ -101,7 +132,9 @@ class Workbench:
                 requester=requester_id,
                 detail=str(exc),
             )
-            return WorkbenchResult(op.value, False, str(exc))
+            return WorkbenchResult(
+                op.value, False, str(exc), failure_stage=FAILURE_PERMISSION
+            )
         except Exception as exc:  # noqa: BLE001 — workbench never crashes the kernel
             k.traces.record(
                 k.clock,
@@ -111,7 +144,9 @@ class Workbench:
                 requester=requester_id,
                 detail=str(exc),
             )
-            return WorkbenchResult(op.value, False, str(exc))
+            return WorkbenchResult(
+                op.value, False, str(exc), failure_stage=FAILURE_EXECUTION
+            )
 
     def _dispatch(
         self, op: WorkbenchOp, args: tuple[int, ...], requester: Optional[Module]
@@ -269,3 +304,45 @@ class Workbench:
             "parameters": module.parameter_count(),
         }
         return WorkbenchResult("INSPECT", True, f"inspected {module.name}", data=data)
+
+
+def encode_workbench_fact(
+    results: Sequence[WorkbenchResult],
+    *,
+    module_delta: int,
+    connection_delta: int,
+    device,
+    dtype,
+) -> torch.Tensor:
+    """Pack Workbench outcomes into a subscribe-only fact vector.
+
+    Not a reward, utility, or good/bad score. Components are:
+    decode_valid, opcode/32, execution_ok, failure_stage/4,
+    created_module_id/64, connection_id/64, module_delta, connection_delta.
+    """
+    vec = torch.zeros(WB_FACT_DIM, device=device, dtype=dtype)
+    if not results:
+        return vec
+    chosen = results[-1]
+    for result in results:
+        if not result.ok:
+            chosen = result
+            break
+    decode_valid = 0.0 if chosen.op == "DECODE" else 1.0
+    opcode_val = 0.0
+    if chosen.op != "DECODE":
+        try:
+            opcode_val = float(Opcode[chosen.op]) / WB_OPCODE_SCALE
+        except KeyError:
+            opcode_val = 0.0
+    created = float(chosen.created_id or 0) / WB_ID_SCALE
+    conn_id = float(chosen.data.get("connection_id") or 0) / WB_ID_SCALE
+    vec[WB_FACT_DECODE_VALID] = decode_valid
+    vec[WB_FACT_OPCODE] = opcode_val
+    vec[WB_FACT_EXECUTION_OK] = 1.0 if chosen.ok else 0.0
+    vec[WB_FACT_FAILURE_STAGE] = float(chosen.failure_stage) / WB_STAGE_SCALE
+    vec[WB_FACT_CREATED_ID] = created
+    vec[WB_FACT_CONNECTION_ID] = conn_id
+    vec[WB_FACT_MODULE_DELTA] = float(module_delta)
+    vec[WB_FACT_CONNECTION_DELTA] = float(connection_delta)
+    return vec

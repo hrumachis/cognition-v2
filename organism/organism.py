@@ -32,6 +32,15 @@ class Organism:
         vec = _fit(payload, self.input_module.n_points, self.kernel.device, self.kernel.dtype)
         self.kernel.inject_external("env.input", vec, destination=self.input_module.id)
 
+    def inject_state(self, payload: torch.Tensor) -> None:
+        """Broadcast an environmental fact on env.state. Not a reward."""
+        vec = payload.detach().flatten().to(
+            device=self.kernel.device, dtype=self.kernel.dtype
+        )
+        if vec.numel() == 0:
+            return
+        self.kernel.inject_external("env.state", vec)
+
     def step(self, inner_ticks: int = 8) -> list[torch.Tensor]:
         self.kernel.run(inner_ticks)
         return self.kernel.drain_outputs()

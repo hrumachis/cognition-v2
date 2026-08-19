@@ -43,6 +43,7 @@ KERNEL_TELEMETRY = "kernel.telemetry"
 KERNEL_RESOURCES = "kernel.resources"
 KERNEL_TIMING = "kernel.timing"
 KERNEL_WORKBENCH = "kernel.workbench"
+KERNEL_WORKBENCH_RESULT = "kernel.workbench.result"
 
 EXTERNAL_SOCKETS = frozenset(
     {
@@ -53,6 +54,7 @@ EXTERNAL_SOCKETS = frozenset(
         KERNEL_RESOURCES,
         KERNEL_TIMING,
         KERNEL_WORKBENCH,
+        KERNEL_WORKBENCH_RESULT,
     }
 )
 
@@ -65,6 +67,7 @@ SOCKET_ACCESS: Dict[str, FrozenSet[Access]] = {
     KERNEL_RESOURCES: frozenset({Access.SUBSCRIBE}),
     KERNEL_TIMING: frozenset({Access.SUBSCRIBE}),
     KERNEL_WORKBENCH: frozenset({Access.EMIT}),
+    KERNEL_WORKBENCH_RESULT: frozenset({Access.SUBSCRIBE}),
 }
 
 

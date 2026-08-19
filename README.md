@@ -67,7 +67,10 @@ python main.py run experiments/v2-005-W.yaml
 python main.py compare-phase4
 ```
 
-Results: `docs/PHASE4_RESULTS.md`.
+Results: `docs/PHASE4_RESULTS.md`. Developmental-1 did not produce valid
+programs (0 graph edits); self-construction is **not tested**. Phase 4A
+closes the actuator/consequence loop with Workbench and env facts. Do
+not run F/R/A until valid edits occur.
 
 ## Phase 0 must pass first
 

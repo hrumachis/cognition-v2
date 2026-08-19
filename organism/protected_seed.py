@@ -17,10 +17,12 @@ from kernel.permissions import Field, Origin
 from kernel.sockets import (
     ENV_INPUT,
     ENV_OUTPUT,
+    ENV_STATE,
     KERNEL_RESOURCES,
     KERNEL_TELEMETRY,
     KERNEL_TIMING,
     KERNEL_WORKBENCH,
+    KERNEL_WORKBENCH_RESULT,
 )
 from organism.topology import directed, pair
 from substrate.module import Module
@@ -76,7 +78,14 @@ def build_protected_seed(kernel: Kernel) -> dict[str, Module]:
     )
 
     kernel.grant(inp, ENV_INPUT, KERNEL_TIMING)
-    kernel.grant(out, ENV_OUTPUT, KERNEL_WORKBENCH, KERNEL_TIMING)
+    kernel.grant(
+        out,
+        ENV_OUTPUT,
+        KERNEL_WORKBENCH,
+        KERNEL_TIMING,
+        KERNEL_WORKBENCH_RESULT,
+        ENV_STATE,
+    )
     kernel.grant(meta, KERNEL_TELEMETRY, KERNEL_RESOURCES, KERNEL_TIMING)
 
     # Protected core ring (frozen).

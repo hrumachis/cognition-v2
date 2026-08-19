@@ -59,6 +59,8 @@ Per-point retention \(r\) is a sphere parameter, checkpointed and hashed. Open r
 
 Routing config (`mode`, `lr_route`, `threshold`) is part of construction state. Sparse-control width schedules and their cursor (`_sparse_widths`, `_sparse_index`, `_sparse_choice_seq`) are checkpointed and hashed when present. On a router, \(W_r\), \(b_r\), the last routing decision (`_route_feat`, `_route_logits`, `_route_chosen`), and the local EMA baseline are checkpointed and hashed. Scores are \(W_r[H;P]+b_r\), never `H[:n_edges]`.
 
+Per-socket actuator heads \(W_s, b_s\) (identity at grant) are sphere parameters, checkpointed and hashed. Internal emissions remain \(H\).
+
 Logical latency ticks (`last_input_tick`, `last_output_tick`) are part of checkpoint state. A restored organism must emit the same telemetry as a continuous twin.
 
 Experiment manifests freeze `source_hash` and `protocol_hash` at run start, before the organism is constructed.
@@ -69,7 +71,9 @@ Modules never receive another module object. Incoming payloads are detached-and-
 
 ## No global reward currency
 
-The kernel has no `utility`, `reward`, or `goal` accumulator. Environments and modules emit fact channels (`prediction_mismatch`, `task_outcome`, queue depth, …). Local plasticity may use locally available signals. Nothing in the kernel maximises a scalar. Wall-clock CPU seconds are a host diagnostic, not a fact the organism observes.
+The kernel has no `utility`, `reward`, or `goal` accumulator. Environments and modules emit fact channels (`prediction_mismatch`, `task_outcome`, queue depth, `kernel.workbench.result`, `env.state`, …). Local plasticity may use locally available signals. Nothing in the kernel maximises a scalar. Wall-clock CPU seconds are a host diagnostic, not a fact the organism observes.
+
+`WorkbenchResult` and `kernel.workbench.result` report what occurred (decode, opcode, execution_ok, failure stage, ids, graph deltas). They do not carry reward, utility, good, or bad. Construction `env.state` payload is the parity target, not hit.
 
 ## Phase flags
 
@@ -81,4 +85,4 @@ Non-finite or oversized payloads are dropped. Delay must be ≥ 1 so a tick cann
 
 ## Workbench
 
-There is no module whose weights *are* the Workbench. Submitting a program is a capability on an external socket. The implementation lives in `kernel/workbench.py` and is not addressable as an organism module.
+There is no module whose weights *are* the Workbench. Submitting a program is a capability on an external socket. The implementation lives in `kernel/workbench.py` and is not addressable as an organism module. Socket submissions receive a `kernel.workbench.result` fact on the next tick. There is no instruction transducer and no kernel-forced CREATE opcode.

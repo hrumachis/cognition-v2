@@ -70,8 +70,17 @@ learn useful long-timescale persistence. Do not tune `lr_r`.
 Phase 4 enables **CREATE CONNECT CLONE RETIRE** on Output
 (`docs/PHASE4_CONSTRUCTION.md`). Matched frozen topology vs Workbench.
 `python main.py compare-phase4`. Compose/resize stay off. `lr_pred`
-stays `0.001`. First run: W submits ~380 blobs/seed, 0 succeed, graph
-unchanged, accuracy identical. See `docs/PHASE4_RESULTS.md`.
+stays `0.001`. Developmental-1: W submits ~380 blobs/seed, 0 succeed,
+graph unchanged, accuracy identical. Action channel reached; valid
+programs no; graph edits 0; self-construction **not tested**. See
+`docs/PHASE4_RESULTS.md`.
+
+Phase 4A returns Workbench and environment outcomes as facts
+(`kernel.workbench.result`, `env.state` parity target) and gives
+external sockets independent identity-init heads. No instruction
+transducer. No F/R/A comparison until valid edits exist. Do not force
+CREATE. The later decisive comparison is adaptive vs random valid edits
+(A>R), not merely A>F.
 
 ## External measurements (not kernel rewards)
 

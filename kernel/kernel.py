@@ -39,7 +39,10 @@ from kernel.sockets import (
     KERNEL_RESOURCES,
     KERNEL_TELEMETRY,
     KERNEL_WORKBENCH,
+    KERNEL_WORKBENCH_RESULT,
     EXTERNAL_SOCKETS,
+    SOCKET_ACCESS,
+    Access,
     Socket,
     SocketDirection,
     SocketKind,
@@ -301,6 +304,10 @@ class Kernel:
         module.grant(*external_names)
         for name in external_names:
             self.sockets.grant(module.id, name)
+            if Access.EMIT in SOCKET_ACCESS.get(name, frozenset()):
+                ensure = getattr(module, "ensure_actuator", None)
+                if callable(ensure):
+                    ensure(name)
 
     def _check_n_points(self, n_points: int) -> None:
         if n_points <= 0:
@@ -413,6 +420,40 @@ class Kernel:
 
     def submit_workbench(self, inst: Instruction, requester_id: Optional[int] = None):
         return self.workbench.execute(inst, requester_id=requester_id)
+
+    def _enqueue_workbench_result(
+        self,
+        requester_id: Optional[int],
+        results: List,
+        *,
+        module_delta: int,
+        connection_delta: int,
+    ) -> None:
+        if requester_id is None:
+            return
+        if not self.sockets.can_receive_external(requester_id, KERNEL_WORKBENCH_RESULT):
+            return
+        from kernel.workbench import encode_workbench_fact
+
+        fact = encode_workbench_fact(
+            results,
+            module_delta=module_delta,
+            connection_delta=connection_delta,
+            device=self.device,
+            dtype=self.dtype,
+        )
+        self.inject_external(
+            KERNEL_WORKBENCH_RESULT, fact, destination=requester_id
+        )
+        self.traces.record(
+            self.clock,
+            "workbench_result",
+            requester=requester_id,
+            decode_valid=float(fact[0].item()),
+            execution_ok=float(fact[2].item()),
+            module_delta=int(module_delta),
+            connection_delta=int(connection_delta),
+        )
 
     # ------------------------------------------------------------------
     # Scheduler
@@ -572,12 +613,20 @@ class Kernel:
                 causal_activation_id=sig.causal_activation_id,
             )
         for sig in workbench_requests:
-            if self.flags.workbench_active:
-                from substrate.binary_vm import payload_to_blob
+            if not self.flags.workbench_active:
+                continue
+            from substrate.binary_vm import payload_to_blob
 
-                blob = payload_to_blob(sig.payload)
-                if blob:
-                    self.workbench.execute_blob(blob, requester_id=sig.source_module)
+            blob = payload_to_blob(sig.payload)
+            n_mod = len(self.registry)
+            n_conn = len(self.connections)
+            results = self.workbench.execute_blob(blob, requester_id=sig.source_module)
+            self._enqueue_workbench_result(
+                requester_id=sig.source_module,
+                results=results,
+                module_delta=len(self.registry) - n_mod,
+                connection_delta=len(self.connections) - n_conn,
+            )
 
         self.scheduler.advance_to(tick + 1)
         self._maybe_emit_telemetry()

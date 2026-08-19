@@ -4,7 +4,14 @@ import pytest
 import torch
 
 from kernel.errors import PermissionDenied
-from kernel.sockets import ENV_INPUT, ENV_OUTPUT, KERNEL_TELEMETRY, Access
+from kernel.sockets import (
+    ENV_INPUT,
+    ENV_OUTPUT,
+    ENV_STATE,
+    KERNEL_TELEMETRY,
+    KERNEL_WORKBENCH_RESULT,
+    Access,
+)
 from organism import Organism
 from organism.config import tiny_config
 
@@ -21,6 +28,16 @@ def test_output_is_emit_only(organism: Organism):
     assert organism.kernel.sockets.can_emit_external(out.id, ENV_OUTPUT)
     assert not organism.kernel.sockets.can_receive_external(out.id, ENV_OUTPUT)
     assert not organism.kernel.sockets.can_receive_external(out.id, ENV_INPUT)
+    assert organism.kernel.sockets.can_receive_external(out.id, KERNEL_WORKBENCH_RESULT)
+    assert organism.kernel.sockets.can_receive_external(out.id, ENV_STATE)
+    assert not organism.kernel.sockets.can_emit_external(out.id, KERNEL_WORKBENCH_RESULT)
+    assert not organism.kernel.sockets.can_emit_external(out.id, ENV_STATE)
+
+
+def test_cannot_grant_emit_on_workbench_result(organism: Organism):
+    out = organism.output_module
+    with pytest.raises(PermissionDenied):
+        organism.kernel.sockets.grant(out.id, KERNEL_WORKBENCH_RESULT, Access.EMIT)
 
 
 def test_telemetry_is_subscribe_only(organism: Organism):

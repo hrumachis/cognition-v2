@@ -13,6 +13,7 @@ import torch
 
 from kernel.permissions import Field, Origin
 from kernel.signal import EmissionRequest, Signal, payload_is_safe
+from kernel.sockets import SOCKET_ACCESS, Access
 from substrate.module import ActivationContext, Module, PlasticityContext
 from substrate.plasticity import LocalPlasticity, PlasticityConfig
 
@@ -94,6 +95,11 @@ class NeuralSphere(Module):
         self.is_router = False
         self.W_r: torch.Tensor | None = None
         self.b_r: torch.Tensor | None = None
+        # Independent emit heads Y_s = W_s H + b_s, identity-initialized.
+        # Not a construction faculty: different actuators may project H
+        # differently. Internal destinations still emit H.
+        self.W_act: Dict[str, torch.Tensor] = {}
+        self.b_act: Dict[str, torch.Tensor] = {}
         self._route_feat: torch.Tensor | None = None
         self._route_logits: torch.Tensor | None = None
         self._route_chosen: torch.Tensor | None = None
@@ -181,10 +187,10 @@ class NeuralSphere(Module):
             return []
 
         requests: List[EmissionRequest] = []
-        payload = self.H.detach().clone()
-        if not payload_is_safe(payload):
-            return []
         for dest_id, dest_socket in ctx.allowed_destinations:
+            payload = self.payload_for(dest_socket)
+            if not payload_is_safe(payload):
+                continue
             requests.append(
                 EmissionRequest(
                     source_socket="interface",
@@ -195,6 +201,25 @@ class NeuralSphere(Module):
                 )
             )
         return requests
+
+    def ensure_actuator(self, socket_name: str) -> None:
+        """Identity-init an independent emit head for an external socket."""
+        n = self.n_points
+        existing = self.W_act.get(socket_name)
+        if existing is not None and tuple(existing.shape) == (n, n):
+            if socket_name in self.b_act and self.b_act[socket_name].numel() == n:
+                return
+        self.W_act[socket_name] = torch.eye(n, device=self.device, dtype=self.dtype)
+        self.b_act[socket_name] = torch.zeros(n, device=self.device, dtype=self.dtype)
+
+    def payload_for(self, dest_socket: str) -> torch.Tensor:
+        """Y_s = clamp(W_s H + b_s) for emit sockets; H for internal dests."""
+        legal = SOCKET_ACCESS.get(dest_socket)
+        if legal is not None and Access.EMIT in legal:
+            self.ensure_actuator(dest_socket)
+            y = self.W_act[dest_socket] @ self.H + self.b_act[dest_socket]
+            return torch.clamp(y, -1.0, 1.0).detach().clone()
+        return self.H.detach().clone()
 
     def apply_plasticity(self, ctx: PlasticityContext) -> None:
         del ctx
@@ -341,6 +366,11 @@ class NeuralSphere(Module):
             params["W_r"] = self.W_r
         if self.b_r is not None:
             params["b_r"] = self.b_r
+        for socket_name in sorted(self.W_act):
+            params[f"W_act:{socket_name}"] = self.W_act[socket_name]
+            bias = self.b_act.get(socket_name)
+            if bias is not None:
+                params[f"b_act:{socket_name}"] = bias
         return params
 
     def state_tensors(self) -> Dict[str, torch.Tensor]:
@@ -370,6 +400,17 @@ class NeuralSphere(Module):
     def load_tensors(self, tensors: Dict[str, torch.Tensor]) -> None:
         packed = dict(tensors)
         ema = packed.pop("_route_ema_l", None)
+        act_keys = [key for key in packed if key.startswith("W_act:") or key.startswith("b_act:")]
+        for key in act_keys:
+            value = packed.pop(key)
+            socket_name = key.split(":", 1)[1]
+            self.ensure_actuator(socket_name)
+            tensor = value.to(device=self.device, dtype=self.dtype)
+            if key.startswith("W_act:"):
+                if tuple(tensor.shape) == (self.n_points, self.n_points):
+                    self.W_act[socket_name] = tensor
+            elif tensor.numel() == self.n_points:
+                self.b_act[socket_name] = tensor.flatten()[: self.n_points]
         super().load_tensors(packed)
         if ema is not None:
             self._route_ema_l = float(torch.as_tensor(ema).reshape(-1)[0].item())

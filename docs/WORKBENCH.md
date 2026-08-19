@@ -55,3 +55,26 @@ blob fails DECODE and executes nothing, rather than running the first 64.
 
 Phase 4 may enable `CREATE CONNECT CLONE RETIRE`
 (`docs/PHASE4_CONSTRUCTION.md`). Compose/resize stay off.
+
+## Workbench result facts (Phase 4A)
+
+`kernel.workbench.result` is subscribe-only. The kernel does not throw
+away `WorkbenchResult`. After `execute_blob`, the requester receives an
+8-d fact on the next logical tick:
+
+| index | fact |
+| --- | --- |
+| 0 | decode_valid |
+| 1 | recognized opcode / 32 |
+| 2 | execution_ok |
+| 3 | failure_stage / 4 (none, decode, unrecognized, permission, execution) |
+| 4 | created_module_id / 64 |
+| 5 | connection_id / 64 |
+| 6 | module_delta |
+| 7 | connection_delta |
+
+These are facts about what occurred. There is no reward, utility, good,
+or bad field. Delivery crop/pads like any other external signal.
+
+Output is subscribed. Direct `submit_workbench` from the test harness
+does not synthesize a fact; only socket submissions do.

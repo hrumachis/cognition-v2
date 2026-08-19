@@ -147,7 +147,11 @@ def simulate(organism: Organism, env: Any, ticks: int, inner: int) -> list[dict]
     for step_i in range(ticks):
         outputs = organism.step(inner_ticks=inner)
         for payload in outputs:
-            env.receive(payload)
+            events = env.receive(payload)
+            for event in events:
+                fact = getattr(event, "payload", None)
+                if fact is not None:
+                    organism.inject_state(fact)
         row = {"step": step_i, **env.metrics()}
         metrics_rows.append(row)
         if env.done():
