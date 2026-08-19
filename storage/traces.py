@@ -52,6 +52,39 @@ class TraceLog:
             "internal_prediction_n": float(len(vals)),
         }
 
+    def prediction_metrics_by_module(self) -> List[Dict[str, Any]]:
+        buckets: Dict[str, Dict[str, Any]] = {}
+        for event in self.of_kind("prediction_error"):
+            name = str(event.data.get("module", "?"))
+            bucket = buckets.setdefault(
+                name,
+                {
+                    "module": name,
+                    "field": event.data.get("field", ""),
+                    "mses": [],
+                },
+            )
+            if event.data.get("field"):
+                bucket["field"] = event.data["field"]
+            if "mse" in event.data:
+                bucket["mses"].append(float(event.data["mse"]))
+        rows: List[Dict[str, Any]] = []
+        for name in sorted(buckets):
+            vals = buckets[name]["mses"]
+            if not vals:
+                continue
+            tail = vals[-max(1, len(vals) // 4) :]
+            rows.append(
+                {
+                    "module": name,
+                    "field": buckets[name]["field"],
+                    "n_predictions": len(vals),
+                    "mean_mse": sum(vals) / len(vals),
+                    "tail_mse": sum(tail) / len(tail),
+                }
+            )
+        return rows
+
     def fingerprint(self) -> str:
         return complete_trace_hash(self)
 

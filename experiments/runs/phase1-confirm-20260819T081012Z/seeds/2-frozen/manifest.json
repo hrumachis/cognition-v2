@@ -1,0 +1,15 @@
+{
+  "name": "confirm-2-frozen",
+  "phase": 1,
+  "seed": 2,
+  "source_hash": "c71d4dd688be99536e36dd52bed0203d2b5bff164e9aad852eb59abbbeada94c",
+  "protocol_hash": "e2dd1be1e7a45c023335b21616379f0bcfbf3e2164e2133b9cdd67f4cfee3848",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "e16a93b02f5916e224773e18302925b428ee8cb2779aeaa200b2d3d269f62802",
+  "end_state_hash": "0f19d4f887b028d3a3630541cdc119e1c2d037cb7a696797e6cfae296780f761",
+  "end_trace_hash": "843c8d583112d1ab87ee9840e0e0ce8259030a049a899bf4f770fcda0e021798",
+  "clock": 385,
+  "created_utc": "2026-08-19T08:10:19.490445+00:00"
+}

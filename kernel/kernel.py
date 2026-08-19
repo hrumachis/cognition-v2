@@ -474,6 +474,7 @@ class Kernel:
                     "prediction_error",
                     module=module.name,
                     id=module.id,
+                    field=module.field.value,
                     mse=float(pred_mse),
                 )
             module.apply_plasticity(

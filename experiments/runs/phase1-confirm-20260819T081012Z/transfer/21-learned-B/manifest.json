@@ -1,0 +1,15 @@
+{
+  "name": "transfer-21-learned-B",
+  "phase": 1,
+  "seed": 21,
+  "source_hash": "c71d4dd688be99536e36dd52bed0203d2b5bff164e9aad852eb59abbbeada94c",
+  "protocol_hash": "8c62f0bed3de946b7072751be819546d7e205d4577ecfd868984dd2990c20481",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "f3123bbd3010259e59900d5422b53a8336dbf0c9cbd22be1dae6d9b6b02b322d",
+  "end_state_hash": "bb85079c66fdc9fdffcd06a3f5258e7fc8ed2f3846c6d37de586cecb04dd5f26",
+  "end_trace_hash": "70bb2c2d2a87904deefb0c08506954012adfce00638f8e5b34f2ef7d23c03caf",
+  "clock": 769,
+  "created_utc": "2026-08-19T08:11:46.142394+00:00"
+}

@@ -190,6 +190,20 @@ def test_plasticity_twins_match():
     assert _plastic_rollout(11) == _plastic_rollout(11)
 
 
+def test_prediction_metrics_are_broken_out_by_module():
+    from storage.traces import TraceLog
+
+    log = TraceLog()
+    log.record(1, "prediction_error", module="Input", field="outer", mse=0.2)
+    log.record(2, "prediction_error", module="Input", field="outer", mse=0.4)
+    log.record(3, "prediction_error", module="Core-0", field="core", mse=1.0)
+    rows = {row["module"]: row for row in log.prediction_metrics_by_module()}
+    assert rows["Input"]["n_predictions"] == 2
+    assert rows["Input"]["field"] == "outer"
+    assert abs(rows["Input"]["mean_mse"] - 0.3) < 1e-9
+    assert rows["Core-0"]["mean_mse"] == 1.0
+
+
 def test_protocol_yaml_sets_prediction_only_rates():
     from main import _plasticity_from_protocol
 

@@ -31,11 +31,19 @@ def main(argv: list[str] | None = None) -> int:
     run_p = sub.add_parser("run", help="run an experiment protocol YAML")
     run_p.add_argument("protocol", type=Path)
     sub.add_parser("validate", help="run in-process Phase 0 substrate checks")
+    sub.add_parser(
+        "confirm-phase1",
+        help="paired multi-seed confirmation and held-out transfer (lr_pred frozen at 0.001)",
+    )
     args = parser.parse_args(argv)
     if args.cmd == "run":
         return run_protocol(args.protocol)
     if args.cmd == "validate":
         return run_validate()
+    if args.cmd == "confirm-phase1":
+        from experiments.phase1_confirm import run_confirmation
+
+        return run_confirmation()
     return 2
 
 
@@ -85,6 +93,25 @@ def _plasticity_from_protocol(spec: Dict[str, Any], enabled: bool) -> Plasticity
     )
 
 
+def simulate(organism: Organism, env: Any, ticks: int, inner: int) -> list[dict]:
+    obs = env.reset()
+    organism.inject(obs)
+    metrics_rows: list[dict] = []
+    for step_i in range(ticks):
+        outputs = organism.step(inner_ticks=inner)
+        for payload in outputs:
+            env.receive(payload)
+        row = {"step": step_i, **env.metrics()}
+        metrics_rows.append(row)
+        if env.done():
+            break
+        nxt = env.observe()
+        if nxt is None:
+            break
+        organism.inject(nxt)
+    return metrics_rows
+
+
 def run_protocol(path: Path) -> int:
     spec = load_protocol(path)
     # Freeze provenance before constructing the organism so a long run
@@ -104,21 +131,7 @@ def run_protocol(path: Path) -> int:
     ticks = int(spec.get("ticks", 32))
     inner = int(spec.get("inner_ticks", 6))
     start_hash = complete_state_hash(organism.kernel)
-    obs = env.reset()
-    organism.inject(obs)
-    metrics_rows: list[dict] = []
-    for step_i in range(ticks):
-        outputs = organism.step(inner_ticks=inner)
-        for payload in outputs:
-            env.receive(payload)
-        row = {"step": step_i, **env.metrics()}
-        metrics_rows.append(row)
-        if env.done():
-            break
-        nxt = env.observe()
-        if nxt is None:
-            break
-        organism.inject(nxt)
+    metrics_rows = simulate(organism, env, ticks, inner)
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     name = spec.get("name", path.stem)

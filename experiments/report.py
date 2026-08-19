@@ -25,11 +25,13 @@ def write_run(
     metrics_rows: List[Dict[str, Any]],
     run_source_hash: str,
     run_protocol_hash: str,
+    write_checkpoint: bool = True,
 ) -> Dict[str, Any]:
     out_dir.mkdir(parents=True, exist_ok=True)
-    live = out_dir / "live"
-    live.mkdir(parents=True, exist_ok=True)
-    organism.checkpoint(live / "checkpoint.pt")
+    if write_checkpoint:
+        live = out_dir / "live"
+        live.mkdir(parents=True, exist_ok=True)
+        organism.checkpoint(live / "checkpoint.pt")
 
     proto_copy = out_dir / "protocol.yaml"
     shutil.copyfile(protocol_path, proto_copy)
@@ -73,10 +75,14 @@ def write_run(
     }
     (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     (out_dir / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    per_module = organism.kernel.traces.prediction_metrics_by_module()
+    report["per_module"] = per_module
     (out_dir / "trace_summary.json").write_text(
         json.dumps(organism.kernel.traces.summary(), indent=2), encoding="utf-8"
     )
+    (out_dir / "per_module.json").write_text(json.dumps(per_module, indent=2), encoding="utf-8")
     _write_metrics_csv(out_dir / "metrics.csv", metrics_rows)
+    _write_metrics_csv(out_dir / "per_module.csv", per_module)
     return report
 
 

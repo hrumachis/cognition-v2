@@ -1,0 +1,43 @@
+{
+  "name": "transfer-73-frozen-B",
+  "phase": 1,
+  "seed": 73,
+  "source_hash": "c71d4dd688be99536e36dd52bed0203d2b5bff164e9aad852eb59abbbeada94c",
+  "protocol_hash": "ce6aa698d92519f7e657c099e80927a1592246d9e0097fe3c1ed2a77901dfec7",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "2bad5a3d25256544cfeb2db07acdcaccdc2b1ac04b36f645cb224dcb0eab03c0",
+  "end_state_hash": "ae183122e449cc751a2058b909984789bc1faa999410889ac3fe816deef4e3d6",
+  "end_trace_hash": "d1e0c4230799033a6b3abb455b0cea39299ed2680e44269e370347424a1cf5a6",
+  "clock": 385,
+  "created_utc": "2026-08-19T08:12:01.493571+00:00",
+  "metrics": {
+    "t": 64.0,
+    "prediction_mse": 0.70216917921239,
+    "prediction_mse_tail": 0.8242501741961429,
+    "external_output_next_pattern_mse": 0.70216917921239,
+    "external_output_next_pattern_mse_tail": 0.8242501741961429,
+    "internal_prediction_mse": 0.1408353791171695,
+    "internal_prediction_mse_tail": 0.19144232084007956,
+    "internal_prediction_n": 3161.0
+  },
+  "telemetry": {
+    "tick": 385,
+    "signal_count": 12272,
+    "queue_depth": 33,
+    "module_count": 10,
+    "parameter_count": 1924000,
+    "connection_count": 34,
+    "structural_ops": 0,
+    "latency_ticks": 5,
+    "dropped_signals": 0
+  },
+  "diagnostics": {
+    "cpu_seconds": 0.5357460991363041,
+    "memory_bytes": 7736000
+  },
+  "modules": 10,
+  "connections": 34,
+  "trace_events": 22104
+}

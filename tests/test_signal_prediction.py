@@ -17,6 +17,18 @@ def test_reset_then_observe_does_not_repeat_pattern_zero():
     assert torch.equal(third, env._pattern(2, 4))
 
 
+def test_sequence_seed_draws_a_different_cycle_from_the_same_family():
+    identity = SignalPredictionEnv(seed=0, input_size=8, period=4, length=8)
+    other = SignalPredictionEnv(seed=0, input_size=8, period=4, length=8, sequence_seed=99)
+    assert identity._cycle == [0, 1, 2, 3]
+    assert other._cycle != identity._cycle
+    assert sorted(other._cycle) == [0, 1, 2, 3]
+    first_i = identity.reset()
+    first_o = other.reset()
+    assert torch.equal(first_i, identity._pattern(identity._cycle[0], 4))
+    assert torch.equal(first_o, other._pattern(other._cycle[0], 4))
+
+
 def test_receive_scores_the_next_pattern():
     env = SignalPredictionEnv(seed=0, input_size=8, period=4, length=8)
     env.reset()

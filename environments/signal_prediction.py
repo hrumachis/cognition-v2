@@ -27,20 +27,35 @@ class SignalPredictionEnv(Environment):
         input_size: int = 100,
         period: int = 4,
         length: int = 64,
+        sequence_seed: Optional[int] = None,
     ) -> None:
         super().__init__(seed, input_size)
         self.period = period
         self.length = length
+        self.sequence_seed = sequence_seed
+        self._cycle = self._make_cycle(period, sequence_seed)
         self._last_obs: Optional[torch.Tensor] = None
         self._last_index: int = -1
         self.prediction_se: list[float] = []
+
+    @staticmethod
+    def _make_cycle(period: int, sequence_seed: Optional[int]) -> list[int]:
+        # None: identity 0,1,...,P-1 (the original v2-002 stream).
+        # A seed draws a permutation of those symbols: same family, different member.
+        if sequence_seed is None:
+            return list(range(period))
+        g = torch.Generator().manual_seed(int(sequence_seed))
+        return torch.randperm(period, generator=g).tolist()
+
+    def _symbol_at(self, t: int) -> int:
+        return self._cycle[t % self.period]
 
     def reset(self) -> torch.Tensor:
         self.t = 1
         self._done = False
         self.prediction_se.clear()
         self._last_index = 0
-        obs = self._pattern(0, self.period)
+        obs = self._pattern(self._symbol_at(0), self.period)
         self._last_obs = obs
         return obs
 
@@ -49,7 +64,7 @@ class SignalPredictionEnv(Environment):
             self._done = True
             return None
         idx = self.t
-        obs = self._pattern(idx, self.period)
+        obs = self._pattern(self._symbol_at(idx), self.period)
         self._last_obs = obs
         self._last_index = idx
         self.t += 1
@@ -58,7 +73,7 @@ class SignalPredictionEnv(Environment):
     def receive(self, output: torch.Tensor) -> list[EnvEvent]:
         if self._last_obs is None:
             return []
-        target = self._pattern(self._last_index + 1, self.period)
+        target = self._pattern(self._symbol_at(self._last_index + 1), self.period)
         n = min(output.numel(), target.numel())
         err = float(torch.mean((output[:n] - target[:n]) ** 2).item())
         self.prediction_se.append(err)

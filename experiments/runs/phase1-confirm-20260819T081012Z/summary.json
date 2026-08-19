@@ -1,0 +1,36 @@
+{
+  "lr_pred": 0.001,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    11,
+    21,
+    42,
+    73,
+    101
+  ],
+  "n_pairs": 10,
+  "mean_delta": 0.2433363846405582,
+  "median_delta": 0.250264206812792,
+  "positive_pairs": 10,
+  "mean_delta_tail": 0.33725505457035,
+  "median_delta_tail": 0.36677778250264115,
+  "positive_tail_pairs": 10,
+  "mean_mse_plastic": 0.10642886282154891,
+  "mean_mse_frozen": 0.14104086605049007,
+  "transfer": {
+    "mean_delta": 0.10503534901362462,
+    "median_delta": 0.15450967665722787,
+    "positive_pairs": 6,
+    "n_pairs": 10,
+    "mean_mse_learned_B": 0.12187538182807871,
+    "mean_mse_frozen_B": 0.1383476101213773,
+    "train_sequence_seed": 0,
+    "test_sequence_seed": 99
+  },
+  "source_hash": "c71d4dd688be99536e36dd52bed0203d2b5bff164e9aad852eb59abbbeada94c",
+  "created_utc": "2026-08-19T08:12:08.247144+00:00"
+}

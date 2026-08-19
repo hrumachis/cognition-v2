@@ -1,0 +1,15 @@
+{
+  "name": "transfer-11-frozen-B",
+  "phase": 1,
+  "seed": 11,
+  "source_hash": "c71d4dd688be99536e36dd52bed0203d2b5bff164e9aad852eb59abbbeada94c",
+  "protocol_hash": "c50023c44fad994f5597ff50e0b4f0c4c2cb2a6799ddb4c3f1c538a7cdd14b34",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "d4ac8f80578e4bf6902ae6121b3e4483a160ea0d960549b1c8be1ea4bd2b3eda",
+  "end_state_hash": "d1d53a4e40ef6005130bf3daab8cd87eba78a2eaca47b5687f74eb47cd84657f",
+  "end_trace_hash": "fcd01af9bfbd386dc705fc1648fef1d8d66648eb9a42908d7ba9e59b9c4bec0e",
+  "clock": 385,
+  "created_utc": "2026-08-19T08:11:41.675072+00:00"
+}

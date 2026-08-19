@@ -1,0 +1,15 @@
+{
+  "name": "confirm-73-plastic",
+  "phase": 1,
+  "seed": 73,
+  "source_hash": "c71d4dd688be99536e36dd52bed0203d2b5bff164e9aad852eb59abbbeada94c",
+  "protocol_hash": "8acd6075b9b26d509d8de83eb9b0cd20958f85ec1855bd4772ed47977e2b31fa",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "d3f4b0b56706549e5f3f6dea76908dd4aa259bbda4bff3d79af18a28803ee2b3",
+  "end_state_hash": "8d4b77d1adb56c9c9f6694ba9dffe967eb019702289840013ba8f141964dd928",
+  "end_trace_hash": "c7e9e0803e4689c8ceb18dda9929259ee1923879dccbe55746a4f311220c27cf",
+  "clock": 385,
+  "created_utc": "2026-08-19T08:10:56.508649+00:00"
+}

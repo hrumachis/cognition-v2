@@ -15,7 +15,7 @@ Enable one mechanism at a time. Otherwise a behavior change cannot be attributed
 | Phase | Enabled | Question |
 | ----- | ------- | -------- |
 | 0 | kernel, signals, spheres, harmonic edges, protected seed, I/O sockets | Is the substrate mechanically correct? |
-| 1 | local plasticity | Can dynamics become predictive without a global reward? |
+| 1 | local next-activation prediction (`lr_pred` only) | Does local prediction reduce \( \|P-X\|^2 \) without a global reward, and does it transfer? |
 | 2 | learned routing | Do modules specialize across signal regimes? |
 | 3 | (no new types) temporal tasks | Does persistence emerge because it is useful? |
 | 4 | `CREATE CONNECT CLONE RETIRE` | Can the organism improve by editing its graph? |
@@ -31,8 +31,15 @@ Phase 1 enables **prediction-only** local plasticity
 (`docs/PHASE1_TEMPORAL_CONTRACT.md`). `v2-002` sets `lr_pred=0.001` and
 all other rates to 0. `v2-002-frozen` is identical except `lr_pred=0`.
 Reports include internal next-activation \( \|P_{t-1}-X_t\|^2 \) and
-external output-vs-next-pattern MSE. Those are different quantities.
-No global reward. No routing or Workbench yet.
+external output-vs-next-pattern MSE, plus a per-sphere breakdown.
+`python main.py confirm-phase1` runs paired seeds
+`[1,2,3,4,5,11,21,42,73,101]` at frozen `lr_pred=0.001` vs `0`, then
+held-out transfer: train on one period-4 cycle, freeze \(W_{\mathrm{pred}}\),
+test on a different cycle from the same family.
+
+No global reward. No routing or Workbench yet. Phase 2 is not started.
+
+Confirmation (10 seeds, `lr_pred=0.001` vs `0`): mean Δ = 0.243, 10/10 pairs plastic better in-distribution. Held-out cycle transfer: mean Δ = 0.105, 6/10. See `docs/PHASE1_RESULTS.md`.
 
 ## External measurements (not kernel rewards)
 
