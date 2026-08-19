@@ -190,6 +190,31 @@ def test_plasticity_twins_match():
     assert _plastic_rollout(11) == _plastic_rollout(11)
 
 
+def test_w_pred_transplant_into_fresh_organism_does_not_carry_train_state():
+    from experiments.phase1_transfer import extract_w_pred, implant_w_pred
+
+    flags = FeatureFlags(plasticity=True)
+    trained = Organism(
+        tiny_config(7, flags=flags, plasticity=PlasticityConfig(enabled=True, lr_pred=1e-2))
+    )
+    trained.inject(torch.tensor([1.0, 0.0, 0.0, 0.0]))
+    trained.run_ticks(6)
+    assert trained.kernel.clock > 0
+    weights = extract_w_pred(trained)
+    assert weights
+
+    fresh = Organism(tiny_config(7, flags=flags, plasticity=PlasticityConfig(enabled=False, lr_pred=0.0)))
+    implant_w_pred(fresh, weights)
+    assert fresh.kernel.clock == 0
+    assert fresh.kernel.scheduler.empty()
+    assert fresh.kernel.resources.signal_count == 0
+    for module in fresh.kernel.registry:
+        if module.id in weights:
+            assert torch.equal(module.W_pred, weights[module.id])
+            assert getattr(module, "_open_prediction", None) is None
+            assert float(module.H.abs().sum()) == 0.0
+
+
 def test_prediction_metrics_are_broken_out_by_module():
     from storage.traces import TraceLog
 

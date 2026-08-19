@@ -1,0 +1,15 @@
+{
+  "name": "T3-42-frozen",
+  "phase": 1,
+  "seed": 42,
+  "source_hash": "fb81f4303bfe61ea4fbf925905df027d4ae93ff3a3cedd65a1b447af70d69e7b",
+  "protocol_hash": "52631db23f91d2cbe510c525f3bf2d19157c3186617cf6f2c454bc524acd0dc5",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "8231073f7f02c22a7fb95a2ff2d99bc0ce1702c33f77b62f2a5f0df3053e44ad",
+  "end_state_hash": "b628b567eaab3743c0399bf72db0310904d0c38e3b4ebec4c14d5b9111a599a9",
+  "end_trace_hash": "f4d0fbe9df5c4a688b9a954b9c681658c2a71868f313a9003b000ee84a571269",
+  "clock": 385,
+  "created_utc": "2026-08-19T08:26:07.077907+00:00"
+}

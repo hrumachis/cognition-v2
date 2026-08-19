@@ -1,0 +1,15 @@
+{
+  "name": "T2-11-learned",
+  "phase": 1,
+  "seed": 11,
+  "source_hash": "fb81f4303bfe61ea4fbf925905df027d4ae93ff3a3cedd65a1b447af70d69e7b",
+  "protocol_hash": "c74cc831094d03629b700ced7f0117a72f6f8797dcf7f85b72fdc000b0056fc2",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "6a3a6f40287ede145f7f4a8992d34822bbec59ca36a535875c24c2feab93d6ea",
+  "end_state_hash": "5e338fd663c4305ab4c9c213e6c62d86bcc32a48cb4430e1697283f0965ac44c",
+  "end_trace_hash": "2c58e8946f5d2897af37c03a721be88402b480fb8130d43ef81425a5b98d6655",
+  "clock": 385,
+  "created_utc": "2026-08-19T08:25:31.582662+00:00"
+}

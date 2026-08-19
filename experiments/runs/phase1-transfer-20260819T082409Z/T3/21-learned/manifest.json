@@ -1,0 +1,15 @@
+{
+  "name": "T3-21-learned",
+  "phase": 1,
+  "seed": 21,
+  "source_hash": "fb81f4303bfe61ea4fbf925905df027d4ae93ff3a3cedd65a1b447af70d69e7b",
+  "protocol_hash": "df812db70196f5a59047397d2542b7dcf1253f7f2cadbe8c1a0b1caa4be5cb89",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "8fabadeb1fc1993b743c4c411f482d7dc3e5822a966bde0ac811b1aa76a895d3",
+  "end_state_hash": "201281d53b7fad96e2c3d77686ba5a90d95685a4ad8cab68bd7fc55d805485fb",
+  "end_trace_hash": "3bb4c67ef9dedc6560104902640a3b94ef4efd723e1f61f846194b8a1b4c7eb7",
+  "clock": 385,
+  "created_utc": "2026-08-19T08:25:50.287158+00:00"
+}

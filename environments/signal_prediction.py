@@ -28,24 +28,36 @@ class SignalPredictionEnv(Environment):
         period: int = 4,
         length: int = 64,
         sequence_seed: Optional[int] = None,
+        rotate: int = 0,
+        cycle: Optional[list] = None,
     ) -> None:
         super().__init__(seed, input_size)
         self.period = period
         self.length = length
         self.sequence_seed = sequence_seed
-        self._cycle = self._make_cycle(period, sequence_seed)
+        self.rotate = int(rotate)
+        self._cycle = self._make_cycle(period, sequence_seed, self.rotate, cycle)
         self._last_obs: Optional[torch.Tensor] = None
         self._last_index: int = -1
         self.prediction_se: list[float] = []
 
     @staticmethod
-    def _make_cycle(period: int, sequence_seed: Optional[int]) -> list[int]:
-        # None: identity 0,1,...,P-1 (the original v2-002 stream).
-        # A seed draws a permutation of those symbols: same family, different member.
-        if sequence_seed is None:
-            return list(range(period))
-        g = torch.Generator().manual_seed(int(sequence_seed))
-        return torch.randperm(period, generator=g).tolist()
+    def _make_cycle(
+        period: int,
+        sequence_seed: Optional[int],
+        rotate: int = 0,
+        cycle: Optional[list] = None,
+    ) -> list[int]:
+        if cycle is not None:
+            return [int(x) for x in cycle]
+        if sequence_seed is not None:
+            g = torch.Generator().manual_seed(int(sequence_seed))
+            return torch.randperm(period, generator=g).tolist()
+        base = list(range(period))
+        if rotate:
+            r = int(rotate) % period
+            return base[r:] + base[:r]
+        return base
 
     def _symbol_at(self, t: int) -> int:
         return self._cycle[t % self.period]

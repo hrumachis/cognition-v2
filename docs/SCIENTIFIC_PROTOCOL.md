@@ -39,7 +39,7 @@ test on a different cycle from the same family.
 
 No global reward. No routing or Workbench yet. Phase 2 is not started.
 
-Confirmation (10 seeds, `lr_pred=0.001` vs `0`): mean Δ = 0.243, 10/10 pairs plastic better in-distribution. Held-out cycle transfer: mean Δ = 0.105, 6/10. See `docs/PHASE1_RESULTS.md`.
+Confirmation (10 seeds): mean Δ = 0.243, 10/10 in-distribution. Fresh-state \(W_{\mathrm{pred}}\) transplant (`python main.py transfer-phase1`): T1 same-cycle 10/10 mean Δ 0.387; T2 phase-shift 10/10 mean Δ 0.328; T3 new permutation 10/10 mean Δ 0.284. See `docs/PHASE1_RESULTS.md`. Phase 2 not started.
 
 ## External measurements (not kernel rewards)
 

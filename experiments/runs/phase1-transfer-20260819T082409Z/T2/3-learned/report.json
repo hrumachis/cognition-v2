@@ -1,0 +1,43 @@
+{
+  "name": "T2-3-learned",
+  "phase": 1,
+  "seed": 3,
+  "source_hash": "fb81f4303bfe61ea4fbf925905df027d4ae93ff3a3cedd65a1b447af70d69e7b",
+  "protocol_hash": "9dc3558612fb6b13252169a2862db4323bf344bae5125d384c0d303fa3b1e5aa",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "34ae4301b41ccfe4ef3f974b559d1e50a9477e8bcd54da73e0da1114112e8f29",
+  "end_state_hash": "896f5d114c3f35275b7c28ffadaa42c1eab4b9b7ce86505b2d5140a8bed17482",
+  "end_trace_hash": "dd7a95a81bcfddeee2622967e0b02e024420d75c4c8e7583222a457061498540",
+  "clock": 385,
+  "created_utc": "2026-08-19T08:24:47.301339+00:00",
+  "metrics": {
+    "t": 64.0,
+    "prediction_mse": 0.7232771881922023,
+    "prediction_mse_tail": 0.8352634222883927,
+    "external_output_next_pattern_mse": 0.7232771881922023,
+    "external_output_next_pattern_mse_tail": 0.8352634222883927,
+    "internal_prediction_mse": 0.09361068319696575,
+    "internal_prediction_mse_tail": 0.11439981199211524,
+    "internal_prediction_n": 3161.0
+  },
+  "telemetry": {
+    "tick": 385,
+    "signal_count": 12272,
+    "queue_depth": 33,
+    "module_count": 10,
+    "parameter_count": 1924000,
+    "connection_count": 34,
+    "structural_ops": 0,
+    "latency_ticks": 5,
+    "dropped_signals": 0
+  },
+  "diagnostics": {
+    "cpu_seconds": 0.5202146006631665,
+    "memory_bytes": 7736000
+  },
+  "modules": 10,
+  "connections": 34,
+  "trace_events": 18933
+}

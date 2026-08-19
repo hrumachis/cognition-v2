@@ -1,0 +1,15 @@
+{
+  "name": "T1-1-learned",
+  "phase": 1,
+  "seed": 1,
+  "source_hash": "fb81f4303bfe61ea4fbf925905df027d4ae93ff3a3cedd65a1b447af70d69e7b",
+  "protocol_hash": "f83fd6d7aeb3ad70de36ad15d9126fef4c010b29193c115768ad75dfa0fe684b",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "699b90eb4c84676282be8ee2165f09ff4ef32a03ddefd7b8e3b821fb0be1b2c0",
+  "end_state_hash": "59e4da4cc9be9f10aba48a6a662b7118a2ce7549df7b5e4e1259c0e89cb67fcb",
+  "end_trace_hash": "4f920d7636fedd25d11b068177c955a076986244a0f951762b9997a3d2d1f99f",
+  "clock": 385,
+  "created_utc": "2026-08-19T08:24:13.533567+00:00"
+}

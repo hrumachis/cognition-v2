@@ -33,7 +33,11 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("validate", help="run in-process Phase 0 substrate checks")
     sub.add_parser(
         "confirm-phase1",
-        help="paired multi-seed confirmation and held-out transfer (lr_pred frozen at 0.001)",
+        help="paired multi-seed in-distribution confirmation (lr_pred frozen at 0.001)",
+    )
+    sub.add_parser(
+        "transfer-phase1",
+        help="fresh-state W_pred transplant: T1 same cycle, T2 phase shift, T3 new permutation",
     )
     args = parser.parse_args(argv)
     if args.cmd == "run":
@@ -44,6 +48,10 @@ def main(argv: list[str] | None = None) -> int:
         from experiments.phase1_confirm import run_confirmation
 
         return run_confirmation()
+    if args.cmd == "transfer-phase1":
+        from experiments.phase1_transfer import run_transfer
+
+        return run_transfer()
     return 2
 
 

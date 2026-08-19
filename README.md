@@ -20,6 +20,7 @@ CPU is enough. GPU is optional.
 python main.py run experiments/v2-001.yaml
 python main.py validate
 python main.py confirm-phase1
+python main.py transfer-phase1
 pytest
 ```
 
@@ -30,7 +31,7 @@ python main.py run experiments/v2-002.yaml
 python main.py run experiments/protocols/v2-002-frozen.yaml
 ```
 
-The frozen protocol is the same path with `lr_pred: 0`. Reports include internal next-activation prediction MSE, per-sphere breakdowns, and external output-vs-pattern MSE. Multi-seed confirmation: `python main.py confirm-phase1`. Results: `docs/PHASE1_RESULTS.md`.
+The frozen protocol is the same path with `lr_pred: 0`. Fresh-state transfer (transplant \(W_{\mathrm{pred}}\) only): `python main.py transfer-phase1`. Results: `docs/PHASE1_RESULTS.md`.
 
 ## Phase 0 must pass first
 

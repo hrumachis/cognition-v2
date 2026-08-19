@@ -1,0 +1,15 @@
+{
+  "name": "T2-101-frozen",
+  "phase": 1,
+  "seed": 101,
+  "source_hash": "fb81f4303bfe61ea4fbf925905df027d4ae93ff3a3cedd65a1b447af70d69e7b",
+  "protocol_hash": "d5d6c6600de640e2e3b4cc875385b85f0f46b9dcf2353d5143b2d8970a09a70a",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "ebc6d4b44348e7fbfd175a4f3ccee377ecabc9ecc466ce2a0a692a0fb3151670",
+  "end_state_hash": "051f6f49d66ccb105026e7305db414872b1ed7f173e77ba840d933773c19a6c2",
+  "end_trace_hash": "708c4715da2eea63e2b9c5a59fc70b3a38a1452944c4c632e98d9aac83439170",
+  "clock": 385,
+  "created_utc": "2026-08-19T08:26:32.291795+00:00"
+}

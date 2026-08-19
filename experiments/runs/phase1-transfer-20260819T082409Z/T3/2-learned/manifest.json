@@ -1,0 +1,15 @@
+{
+  "name": "T3-2-learned",
+  "phase": 1,
+  "seed": 2,
+  "source_hash": "fb81f4303bfe61ea4fbf925905df027d4ae93ff3a3cedd65a1b447af70d69e7b",
+  "protocol_hash": "89934ed5a25c22c3889b6d00ce0840bf57a5da7544b610aed5ca967513b615f5",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "1f5e36f34bec2956f7b670a19c46b58b2590a41820bfd508e9d3b9c053c00112",
+  "end_state_hash": "ab6ae69f64c030621e93ac88d44234bd65f328b406848974c0d42b1f3e578726",
+  "end_trace_hash": "b64f19d3865a87dfacd8f7a0ef7582c069c15b3e09665b27fa80c8b13d8bcfb0",
+  "clock": 385,
+  "created_utc": "2026-08-19T08:24:36.671857+00:00"
+}

@@ -1,63 +1,52 @@
-# Phase 1 confirmation results
+# Phase 1 results
 
-`lr_pred` was left at `0.001`. No other rates. Run:
-`experiments/runs/phase1-confirm-20260819T081012Z/`.
+`lr_pred` stayed at `0.001`. No other rates. No topology changes.
 
-Δ = (MSE_frozen − MSE_plastic) / MSE_frozen. Positive means plastic is better.
+Δ = (MSE_frozen − MSE_learned) / MSE_frozen. Positive means learned \(W_{\mathrm{pred}}\) is better.
 
-## In-distribution (same period-4 stream)
+## In-distribution online learning — CONFIRMED
 
-Seeds: 1, 2, 3, 4, 5, 11, 21, 42, 73, 101.
+`python main.py confirm-phase1`  
+`experiments/runs/phase1-confirm-20260819T081012Z/`
+
+Same period-4 stream, 10 seeds. Plastic vs frozen **while learning**.
 
 | | |
 |---|---|
 | mean Δ | 0.243 |
 | median Δ | 0.250 |
 | positive pairs | **10 / 10** |
-| mean tail Δ | 0.337 |
-| tail positive | **10 / 10** |
+| mean tail Δ | 0.337 (10/10) |
 | mean MSE plastic | 0.106 |
 | mean MSE frozen | 0.141 |
 
-Seed 42 Δ = 0.231, matching the earlier single-run 23.1%. That seed was typical, not a fluke.
+Seed 42 Δ = 0.231 was typical (range ~18–29%).
 
-External output-vs-pattern MSE is identical within each pair. \(W_{\mathrm{pred}}\) does not enter \(H_t=F(H_{t-1},X_t)\).
+External output MSE is identical in every pair. \(W_{\mathrm{pred}}\) does not enter \(H_t=F(H_{t-1},X_t)\).
 
-## Where it improved (per sphere, mean Δ across 10 seeds)
+Per-sphere mean Δ (10 seeds): Middle-2/3 ~0.61/0.57, other middles ~0.35–0.37, cores ~0.26, Output 0.15, Input/Meta ~0. Call this **differential predictive adaptation**, not specialization: those spheres already differ in size and traffic.
 
-| module | field | mean Δ | positive |
-|---|---|---|---|
-| Middle-2 | middle | 0.607 | 10/10 |
-| Middle-3 | middle | 0.567 | 10/10 |
-| Middle-0 | middle | 0.371 | 10/10 |
-| Middle-1 | middle | 0.349 | 10/10 |
-| Core-0 | core | 0.263 | 10/10 |
-| Core-1 | core | 0.263 | 10/10 |
-| Core-2 | core | 0.254 | 10/10 |
-| Output | outer | 0.154 | 10/10 |
-| Meta-0 | outer | 0.006 | 10/10 |
-| Input | outer | 0.003 | 10/10 |
+## Fresh-state transfer — CONFIRMED
 
-Predictive improvement concentrates in the middle field. Input and Meta barely move. Roles were not assigned.
+`python main.py transfer-phase1`  
+`experiments/runs/phase1-transfer-20260819T082409Z/`
 
-## Held-out transfer
+Train on identity cycle A. Copy **only** \(W_{\mathrm{pred}}\) into a brand-new organism (clock 0, empty queue, \(H=0\), plasticity off). Compare to a fresh unlearned twin on the same test stream. Clocks matched at 385 for every pair.
 
-Train on one period-4 cycle (`sequence_seed=0`), freeze \(W_{\mathrm{pred}}\), test on a different cycle from the same family (`sequence_seed=99`).
+| level | question | mean Δ | median Δ | positive |
+|---|---|---|---|---|
+| **T1** | same cycle A, fresh state | **0.387** | 0.401 | **10 / 10** |
+| **T2** | phase shift `2,3,0,1` | **0.328** | 0.382 | **10 / 10** |
+| **T3** | different permutation | **0.284** | 0.311 | **10 / 10** |
 
-| | |
-|---|---|
-| mean Δ | 0.105 |
-| median Δ | 0.155 |
-| positive pairs | **6 / 10** |
-| mean MSE learned on B | 0.122 |
-| mean MSE frozen on B | 0.138 |
+T1 is stronger than online learning (0.387 vs 0.243) because the test starts with already-learned weights, not a cold \(W_{\mathrm{pred}}\). Frozen T1 MSE = 0.141, the same as in-distribution frozen — starting conditions are matched.
 
-There is a modest average transfer, not a clean win. Four seeds get worse on B. The spheres are not only memorizing the train cycle, but they have not learned a reliably reusable period-4 structure either.
+The earlier 6/10 “transfer” number was invalid: learned-B continued from train clock 769 with residual \(H\) and queue; frozen-B started at 385.
 
-## Status
+## What this locks
 
-- Phase 0: frozen
-- Phase 1 mechanism: complete
-- Phase 1 in-distribution: confirmed (10/10)
-- Phase 1 transfer: mixed (6/10)
-- Phase 2 (prediction-informed routing): not started
+1. Online prediction: confirmed.  
+2. Persistent knowledge after state reset (T1): confirmed. Experience became \(W_{\mathrm{pred}}\), independent of transient activity.  
+3. Structural generalization (T2/T3): confirmed on this family, weaker than T1 as expected.
+
+Internal knowledge improves. Behavior does not. Phase 2 is: can those predictions influence computation? Not started.

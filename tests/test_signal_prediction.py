@@ -17,6 +17,11 @@ def test_reset_then_observe_does_not_repeat_pattern_zero():
     assert torch.equal(third, env._pattern(2, 4))
 
 
+def test_rotate_preserves_transition_structure():
+    env = SignalPredictionEnv(seed=0, input_size=8, period=4, length=8, rotate=2)
+    assert env._cycle == [2, 3, 0, 1]
+
+
 def test_sequence_seed_draws_a_different_cycle_from_the_same_family():
     identity = SignalPredictionEnv(seed=0, input_size=8, period=4, length=8)
     other = SignalPredictionEnv(seed=0, input_size=8, period=4, length=8, sequence_seed=99)

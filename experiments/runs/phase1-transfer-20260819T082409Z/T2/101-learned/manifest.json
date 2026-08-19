@@ -1,0 +1,15 @@
+{
+  "name": "T2-101-learned",
+  "phase": 1,
+  "seed": 101,
+  "source_hash": "fb81f4303bfe61ea4fbf925905df027d4ae93ff3a3cedd65a1b447af70d69e7b",
+  "protocol_hash": "d4f73443a87371545351779678d1c8f03c51805baea5b746da792aeefd07bb9c",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "6364f551be1987eb764706875af05d9f9c7f835854d2265c2768c4d9b05acc93",
+  "end_state_hash": "b5ede6bff5bc6f8d0fae07bc17df4005238d9d865e4626f6091c5bd15f7b24b7",
+  "end_trace_hash": "57b6c1cbf2b2fafa823ffc4181e969200880735255b844e7184f712aef22f3be",
+  "clock": 385,
+  "created_utc": "2026-08-19T08:26:30.314578+00:00"
+}

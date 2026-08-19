@@ -1,0 +1,44 @@
+{
+  "lr_pred": 0.001,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    11,
+    21,
+    42,
+    73,
+    101
+  ],
+  "method": "transplant W_pred into a fresh organism; plasticity off",
+  "levels": {
+    "T1": {
+      "mean_delta": 0.3865722759654721,
+      "median_delta": 0.4013786547866345,
+      "positive_pairs": 10,
+      "n_pairs": 10,
+      "mean_mse_learned": 0.0860548940983861,
+      "mean_mse_frozen": 0.14104086605049007
+    },
+    "T2": {
+      "mean_delta": 0.3282596183885423,
+      "median_delta": 0.3820611354352958,
+      "positive_pairs": 10,
+      "n_pairs": 10,
+      "mean_mse_learned": 0.0951184175771517,
+      "mean_mse_frozen": 0.14272074174559826
+    },
+    "T3": {
+      "mean_delta": 0.28424289200077135,
+      "median_delta": 0.3113074418015748,
+      "positive_pairs": 10,
+      "n_pairs": 10,
+      "mean_mse_learned": 0.09844769480733376,
+      "mean_mse_frozen": 0.1383476101213773
+    }
+  },
+  "source_hash": "fb81f4303bfe61ea4fbf925905df027d4ae93ff3a3cedd65a1b447af70d69e7b",
+  "created_utc": "2026-08-19T08:26:36.327492+00:00"
+}

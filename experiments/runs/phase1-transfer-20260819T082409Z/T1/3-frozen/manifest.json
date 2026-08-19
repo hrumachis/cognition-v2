@@ -1,0 +1,15 @@
+{
+  "name": "T1-3-frozen",
+  "phase": 1,
+  "seed": 3,
+  "source_hash": "fb81f4303bfe61ea4fbf925905df027d4ae93ff3a3cedd65a1b447af70d69e7b",
+  "protocol_hash": "4c667959bc56277d33fafe9462c2f196d820ace621cae08c61cc0d5677e13827",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "557364ac5e2d7b5d17ce35f68466367b0c9b4b63b803b4a50771972978944e6c",
+  "end_state_hash": "4516f4371f476e08eec6c26fe5c89eeeb840e2189a0119ecbfd653aa9374c911",
+  "end_trace_hash": "90d35fc8bccc52ff58da5aa577cffaa8b40a549296c9f05834375e6cc18f8729",
+  "clock": 385,
+  "created_utc": "2026-08-19T08:24:45.227356+00:00"
+}
