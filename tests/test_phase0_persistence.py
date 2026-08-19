@@ -87,3 +87,26 @@ def test_checkpoint_with_live_telemetry_matches_continuous(tmp_path: Path):
         other = restored.kernel.registry.require(module.name)
         assert torch.equal(module.H, other.H), module.name
     assert live.kernel.snapshot_telemetry().as_dict() == restored.kernel.snapshot_telemetry().as_dict()
+
+
+def _outputs_equal(left: list[torch.Tensor], right: list[torch.Tensor]) -> bool:
+    if len(left) != len(right):
+        return False
+    return all(torch.equal(a, b) for a, b in zip(left, right))
+
+
+def test_undrained_outputs_survive_checkpoint(tmp_path: Path):
+    a = Organism(tiny_config(13))
+    a.inject(torch.tensor([1.0, 0.0, 0.0, 0.0]))
+    a.run_ticks(10)
+    assert a.kernel._last_outputs, "output sphere should have emitted"
+    owed = [tensor.detach().clone() for tensor in a.kernel._last_outputs]
+    ckpt = tmp_path / "owed.pt"
+    a.checkpoint(ckpt)
+
+    b = Organism(tiny_config(13))
+    b.restore(ckpt)
+    assert complete_state_hash(a.kernel) == complete_state_hash(b.kernel)
+    assert _outputs_equal(a.kernel.drain_outputs(), b.kernel.drain_outputs())
+    assert _outputs_equal(a.kernel.drain_outputs(), [])
+    assert len(owed) >= 1

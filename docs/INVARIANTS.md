@@ -45,7 +45,9 @@ tick, signal count, queue depth, module count, parameter count, connection count
 
 Wall-clock CPU, wall latency, OS memory and machine load are external diagnostics. They are written into experiment reports and never injected as signals.
 
-`complete_state_hash` covers every deterministic field that can change future evolution: tensors, queue, connector weights, resource counters including logical latency ticks, socket subscribe/emit sets, module protection/origin/frozen bits, connection topology flags, registry id counters, feature flags, and construction config. It does not cover CPU seconds or OS memory. Equal hashes imply equal future evolution under equal future inputs.
+`complete_state_hash` covers every deterministic field that can change future evolution: tensors, queue, connector weights, undrained external outputs \(X_t\), resource counters including logical latency ticks, socket subscribe/emit sets, module protection/origin/frozen bits, connection topology flags, registry id counters, feature flags, and construction config. It does not cover CPU seconds or OS memory. Equal hashes imply equal future evolution under equal future inputs.
+
+Undrained `env.output` payloads (`kernel._last_outputs`) are part of external-interface state. They are checkpointed and hashed. A restored organism must still owe the environment the same outputs.
 
 Logical latency ticks (`last_input_tick`, `last_output_tick`) are part of checkpoint state. A restored organism must emit the same telemetry as a continuous twin.
 

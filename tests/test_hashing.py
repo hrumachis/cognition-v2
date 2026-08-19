@@ -37,3 +37,13 @@ def test_hash_includes_future_causal_resource_and_permission_state():
     assert complete_state_hash(org.kernel) != baseline
     core.frozen = not core.frozen
     assert complete_state_hash(org.kernel) == baseline
+
+
+def test_hash_includes_undrained_outputs():
+    org = Organism(tiny_config(4))
+    org.inject(torch.tensor([1.0, 0.0, 0.0, 0.0]))
+    org.run_ticks(10)
+    assert org.kernel._last_outputs
+    before = complete_state_hash(org.kernel)
+    org.kernel.drain_outputs()
+    assert complete_state_hash(org.kernel) != before

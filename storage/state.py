@@ -69,6 +69,7 @@ class OrganismState:
     resource_structural: int = 0
     resource_last_input_tick: int = -1
     resource_last_output_tick: int = -1
+    pending_outputs: List[List[float]] = field(default_factory=list)
 
     def as_dict(self) -> Dict[str, Any]:
         return asdict(self)

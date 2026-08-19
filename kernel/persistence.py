@@ -106,6 +106,9 @@ def dump_kernel(kernel: Kernel, path: Path) -> None:
         resource_structural=kernel.resources.structural_ops,
         resource_last_input_tick=kernel.resources.last_input_tick,
         resource_last_output_tick=kernel.resources.last_output_tick,
+        pending_outputs=[
+            tensor.detach().cpu().tolist() for tensor in kernel._last_outputs
+        ],
     )
     write_snapshot(path, state, tensors)
 
@@ -210,3 +213,7 @@ def load_into_kernel(kernel: Kernel, path: Path) -> None:
             )
         )
     kernel.scheduler.restore(int(meta["clock"]), restored)
+    kernel._last_outputs = [
+        torch.tensor(row, device=kernel.device, dtype=kernel.dtype)
+        for row in (meta.get("pending_outputs") or [])
+    ]

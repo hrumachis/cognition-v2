@@ -25,7 +25,9 @@ Enable one mechanism at a time. Otherwise a behavior change cannot be attributed
 
 Phase 0 must pass before any later phase is scientifically meaningful.
 
-`experiments/v2-001.yaml` is Phase 0. `experiments/protocols/v2-002.yaml` is Phase 1.
+`experiments/v2-001.yaml` is Phase 0. Phase 0 is frozen.
+
+`experiments/protocols/v2-002.yaml` is Phase 1 and must not be treated as a scientific run until the temporal contract in `docs/PHASE1_TEMPORAL_CONTRACT.md` is implemented. The current plasticity path still scores a “next” target against the current incoming payload.
 
 ## External measurements (not kernel rewards)
 

@@ -22,7 +22,7 @@ python main.py validate
 pytest
 ```
 
-`v2-001` is Phase 0 (substrate only). `experiments/protocols/v2-002.yaml` turns on local plasticity and nothing else.
+`v2-001` is Phase 0 (frozen). `experiments/protocols/v2-002.yaml` turns on local plasticity and is not scientific until `docs/PHASE1_TEMPORAL_CONTRACT.md` is implemented.
 
 ## Phase 0 must pass first
 
