@@ -197,6 +197,28 @@ def test_create_rejects_oversized_n_without_allocating():
         kmod.NeuralSphere.__init__ = orig
 
 
+def test_sixty_five_instructions_are_rejected_not_truncated():
+    from substrate.binary_vm import MAX_BLOB_BYTES, MAX_INSTRUCTIONS
+
+    org = _wb_org(workbench_create=True)
+    blob = bytes((int(Opcode.INSPECT), 0)) * (MAX_INSTRUCTIONS + 1)
+    assert len(blob) < MAX_BLOB_BYTES
+    before = len(org.kernel.traces.of_kind("workbench"))
+    n_modules = len(org.kernel.registry)
+    results = org.kernel.workbench.execute_blob(blob)
+    assert results
+    assert results[0].ok is False
+    assert results[0].op == "DECODE"
+    assert "limit" in results[0].detail.lower()
+    after = org.kernel.traces.of_kind("workbench")
+    new = after[before:]
+    assert new
+    assert all(event.data.get("ok") is False for event in new)
+    assert all(event.data.get("op") == "DECODE" for event in new)
+    assert not any(event.data.get("ok") is True for event in new)
+    assert len(org.kernel.registry) == n_modules
+
+
 def test_oversized_blob_is_rejected():
     from substrate.binary_vm import MAX_BLOB_BYTES
 
@@ -245,6 +267,21 @@ def test_halt_restarts_procedure_delay_keeps_pc():
     delay.activate([sig], ctx)
     assert delay.delay_remaining == 3
     assert delay.pc == 1
+
+
+def test_v2_005_enables_construction_ops_only_on_w_arm():
+    from main import config_from_protocol, load_protocol
+
+    w = config_from_protocol(load_protocol(Path("experiments") / "v2-005-W.yaml"))
+    f = config_from_protocol(load_protocol(Path("experiments") / "v2-005-F.yaml"))
+    assert w.flags.workbench_create is True
+    assert w.flags.workbench_connect is True
+    assert w.flags.workbench_clone is True
+    assert w.flags.workbench_retire is True
+    assert w.flags.workbench_compose is False
+    assert w.plasticity.lr_pred == 0.001
+    assert w.plasticity.lr_r == 0.0
+    assert f.flags.workbench_active is False
 
 
 def test_strict_decode_still_roundtrips():

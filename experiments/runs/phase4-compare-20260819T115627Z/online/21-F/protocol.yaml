@@ -1,0 +1,32 @@
+# Phase 4 control — frozen topology. Prediction-only, no Workbench.
+name: v2-005-F
+phase: 4
+seed: 42
+ticks: 64
+inner_ticks: 6
+organism:
+  cores: [100, 100, 100]
+  middles: [200, 200, 500, 500]
+  input_size: 100
+  output_size: 100
+  meta_size: 100
+  max_middle: 10
+features:
+  plasticity: true
+  learned_routing: false
+  workbench_create: false
+  workbench_connect: false
+  workbench_clone: false
+  workbench_retire: false
+plasticity:
+  lr_pred: 0.001
+  lr_r: 0
+  lr_recon: 0
+  lr_hebb: 0
+  homeostatic_rate: 0
+routing:
+  mode: fixed
+environment:
+  type: construction
+  n_bits: 4
+  length: 64

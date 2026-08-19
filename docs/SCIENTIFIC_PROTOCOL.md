@@ -18,7 +18,7 @@ Enable one mechanism at a time. Otherwise a behavior change cannot be attributed
 | 1 | local next-activation prediction (`lr_pred` only) | Does local prediction reduce \( \|P-X\|^2 \) without a global reward, and does it transfer? |
 | 2 | prediction-informed routing on Output | Can learned predictions improve allocation of computation? |
 | 3 | learnable per-point retention \(r\) | Can the organism learn what should persist, and for how long? |
-| 4 | Workbench self-construction (not enabled yet) | Can the organism improve by editing its graph? |
+| 4 | `CREATE CONNECT CLONE RETIRE` | Can the organism improve by editing its graph? |
 | 5 | crystallization | Can a successful computation become a reusable module? |
 | 6 | programs over traces | Can cognition learn abstractions over cognition? |
 | 7 | mixed module kinds | Do routing and experience assign roles? |
@@ -67,8 +67,11 @@ D_t=u_{t-16}\) with the retention gradient using \(W_{\mathrm{pred},t-1}\).
 scientifically valid:** this one-step retention-credit rule does not
 learn useful long-timescale persistence. Do not tune `lr_r`.
 
-Phase 4 is not started. Harden the Workbench (`docs/WORKBENCH.md`)
-before enabling `CREATE CONNECT CLONE RETIRE`.
+Phase 4 enables **CREATE CONNECT CLONE RETIRE** on Output
+(`docs/PHASE4_CONSTRUCTION.md`). Matched frozen topology vs Workbench.
+`python main.py compare-phase4`. Compose/resize stay off. `lr_pred`
+stays `0.001`. First run: W submits ~380 blobs/seed, 0 succeed, graph
+unchanged, accuracy identical. See `docs/PHASE4_RESULTS.md`.
 
 ## External measurements (not kernel rewards)
 

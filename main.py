@@ -49,6 +49,10 @@ def main(argv: list[str] | None = None) -> int:
         "compare-phase3",
         help="matched F/L retention arms (fixed leak vs learnable r); lr_pred stays 0.001",
     )
+    sub.add_parser(
+        "compare-phase4",
+        help="matched frozen topology vs CREATE/CONNECT/CLONE/RETIRE; lr_pred stays 0.001",
+    )
     args = parser.parse_args(argv)
     if args.cmd == "run":
         return run_protocol(args.protocol)
@@ -68,6 +72,10 @@ def main(argv: list[str] | None = None) -> int:
         return run_comparison()
     if args.cmd == "compare-phase3":
         from experiments.phase3_compare import run_comparison
+
+        return run_comparison()
+    if args.cmd == "compare-phase4":
+        from experiments.phase4_compare import run_comparison
 
         return run_comparison()
     return 2

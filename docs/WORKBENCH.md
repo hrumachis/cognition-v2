@@ -50,5 +50,8 @@ continuation PC.
 allocation. Blobs larger than `MAX_BLOB_BYTES` (4096) or more than
 `MAX_INSTRUCTIONS` (64) are rejected as a unit.
 
-Self-construction flags stay off in v2-001 through v2-004. Phase 4 is
-not enabled.
+Oversized instruction streams are rejected as a unit: a 65-instruction
+blob fails DECODE and executes nothing, rather than running the first 64.
+
+Phase 4 may enable `CREATE CONNECT CLONE RETIRE`
+(`docs/PHASE4_CONSTRUCTION.md`). Compose/resize stay off.

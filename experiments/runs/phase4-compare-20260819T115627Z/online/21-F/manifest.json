@@ -1,0 +1,15 @@
+{
+  "name": "p4-21-F",
+  "phase": 4,
+  "seed": 21,
+  "source_hash": "a8d0419a773df1b18d6d5864cea649dac27d6822d60e436b25c22a2d68894ce6",
+  "protocol_hash": "eb9ccbc52cac7420ae0bd42c5504b182e1700b314dc366c62c7d5261784936a7",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "e422d931d0cbb9863d78b36bf626aa0258f87d7ef2a6c51288c4db0922b88a99",
+  "end_state_hash": "8a36ca80fc3a8b58e897cf7e5fe0ad0fc6dbee00a797f9623edabbabea1583c0",
+  "end_trace_hash": "49e5ccddf81e44a7d8cde040032bf95c60b1448eefdb9e82ce50e2ba71ef05eb",
+  "clock": 385,
+  "created_utc": "2026-08-19T11:57:05.679869+00:00"
+}

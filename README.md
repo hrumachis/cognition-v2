@@ -23,6 +23,7 @@ python main.py confirm-phase1
 python main.py transfer-phase1
 python main.py compare-phase2
 python main.py compare-phase3
+python main.py compare-phase4
 pytest
 ```
 
@@ -56,8 +57,17 @@ python main.py compare-phase3
 ```
 
 Results: `docs/PHASE3_RESULTS.md`. Phase 3 is a valid negative (one-step
-retention credit). Phase 4 is not started; Workbench hardening is
-`docs/WORKBENCH.md`.
+retention credit).
+
+Phase 4 is self-construction (`docs/PHASE4_CONSTRUCTION.md`):
+
+```bash
+python main.py run experiments/v2-005-F.yaml
+python main.py run experiments/v2-005-W.yaml
+python main.py compare-phase4
+```
+
+Results: `docs/PHASE4_RESULTS.md`.
 
 ## Phase 0 must pass first
 

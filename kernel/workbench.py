@@ -46,26 +46,29 @@ class Workbench:
         self._kernel = kernel
 
     def execute_blob(self, blob: bytes, requester_id: Optional[int] = None) -> List[WorkbenchResult]:
+        k = self._kernel
+
+        def _reject(detail: str) -> List[WorkbenchResult]:
+            k.traces.record(
+                k.clock,
+                "workbench",
+                op="DECODE",
+                ok=False,
+                requester=requester_id,
+                detail=detail,
+            )
+            return [WorkbenchResult("DECODE", False, detail)]
+
         if len(blob) > MAX_BLOB_BYTES:
-            return [
-                WorkbenchResult(
-                    "DECODE", False, f"blob length {len(blob)} exceeds MAX_BLOB_BYTES {MAX_BLOB_BYTES}"
-                )
-            ]
+            return _reject(f"blob length {len(blob)} exceeds MAX_BLOB_BYTES {MAX_BLOB_BYTES}")
         try:
             instructions = decode_program(blob, strict=False)
         except Exception as exc:  # noqa: BLE001
-            return [WorkbenchResult("DECODE", False, f"malformed program: {exc}")]
+            return _reject(f"malformed program: {exc}")
         if not instructions:
-            return [WorkbenchResult("DECODE", False, "empty or malformed program")]
+            return _reject("empty or malformed program")
         if len(instructions) > MAX_INSTRUCTIONS:
-            return [
-                WorkbenchResult(
-                    "DECODE",
-                    False,
-                    f"{len(instructions)} instructions exceeds MAX_INSTRUCTIONS {MAX_INSTRUCTIONS}",
-                )
-            ]
+            return _reject(f"instruction limit exceeded ({MAX_INSTRUCTIONS})")
         return [self.execute(inst, requester_id=requester_id) for inst in instructions]
 
     def execute(self, inst: Instruction, requester_id: Optional[int] = None) -> WorkbenchResult:

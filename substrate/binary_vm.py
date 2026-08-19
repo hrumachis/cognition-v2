@@ -100,6 +100,8 @@ def decode_program(blob: bytes, *, strict: bool = False) -> List[Instruction]:
     strict=True raises on truncated or unknown bytes (tests, known-good
     programs). strict=False stops at the first undecodable boundary so
     arbitrary neural-quantized blobs cannot crash the kernel.
+    Exceeding MAX_INSTRUCTIONS always raises so a 65-instruction blob
+    is rejected rather than silently truncated.
     """
     instructions: List[Instruction] = []
     i = 0
@@ -138,10 +140,8 @@ def decode_program(blob: bytes, *, strict: bool = False) -> List[Instruction]:
                 raise ValueError("truncated operand")
             break
         instructions.append(Instruction(op, tuple(args)))
-        if len(instructions) >= MAX_INSTRUCTIONS:
-            if strict and i < n:
-                raise ValueError(f"program exceeds MAX_INSTRUCTIONS {MAX_INSTRUCTIONS}")
-            break
+        if len(instructions) >= MAX_INSTRUCTIONS and i < n:
+            raise ValueError(f"instruction limit exceeded ({MAX_INSTRUCTIONS})")
     return instructions
 
 
