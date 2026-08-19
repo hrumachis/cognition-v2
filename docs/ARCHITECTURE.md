@@ -74,7 +74,7 @@ A sphere may propose `emit → env.output`; the socket layer decides whether tha
 
 A sphere is a bounded leaky-tanh recurrent module with \(N\) interface points, trainable \(W_h, W_x, W_{pred}, b\), a per-point retention vector \(r\in[0,1]\), and a port gain. Literal 3D geometry is not used. \(r_i=1-\lambda\) recovers the original scalar leak. Phase 3 may adapt \(r\) from local prediction error; that is not a Memory type.
 
-External emit sockets have independent heads \(Y_s=W_s H+b_s\), identity-initialized, so `env.output` and `kernel.workbench` need not share one serialization of \(H\). Internal destinations still emit \(H\). This is interface machinery, not a Strategy or Construction module. Phase 4B may add exploration \(\sigma\varepsilon\) on `env.output` only and a local goal-relative update of that head from progress \(s=\|e_t\|^2-\|e_{t+1}\|^2\). Defaults are off. There is no GoalManager.
+External emit sockets have independent heads \(Y_s=W_s H+b_s\), identity-initialized, so `env.output` and `kernel.workbench` need not share one serialization of \(H\). Internal destinations still emit \(H\). This is interface machinery, not a Strategy or Construction module. Phase 4B may add exploration on `env.output` only. Credit is \(\delta a=\mathrm{clamp}(a_{\mathrm{base}}+\varepsilon)-\mathrm{clamp}(a_{\mathrm{base}})\), not raw \(\varepsilon\). Defaults are off. There is no GoalManager.
 
 Output, when learned routing is on, also has \(W_r, b_r\): one score per outgoing internal edge from \([H;P]\), not from \(H[:k]\). Phase 0/1 keep fixed flood. Only Output routes in Phase 2.
 

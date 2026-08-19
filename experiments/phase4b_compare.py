@@ -293,6 +293,10 @@ def _arm_fields(arm: str, report: Dict[str, Any], prefix: str = "") -> Dict[str,
         f"{prefix}eff_{arm}": float(metrics.get("path_efficiency") or 0.0),
         f"{prefix}progress_{arm}": float(metrics.get("mean_progress") or 0.0),
         f"{prefix}presented_{arm}": float(metrics.get("targets_presented") or 0.0),
+        f"{prefix}sat_{arm}": float(metrics.get("actuator_sat_frac") or 0.0),
+        f"{prefix}raw_{arm}": float(metrics.get("actuator_mean_raw_eps") or 0.0),
+        f"{prefix}effeps_{arm}": float(metrics.get("actuator_mean_eff_eps") or 0.0),
+        f"{prefix}zero_{arm}": float(metrics.get("actuator_zero_frac") or 0.0),
     }
 
 
@@ -331,6 +335,11 @@ def _arm_summary(rows: List[Dict[str, Any]], prefix: str) -> Dict[str, Any]:
         "positive_reach_AR": sum(1 for x in reach_ar if x > 0),
         "mean_progress_A": _mean(col("progress_A")),
         "mean_eff_A": _mean(col("eff_A")),
+        "mean_sat_R": _mean(col("sat_R")),
+        "mean_sat_A": _mean(col("sat_A")),
+        "mean_raw_A": _mean(col("raw_A")),
+        "mean_effeps_A": _mean(col("effeps_A")),
+        "mean_zero_A": _mean(col("zero_A")),
     }
 
 

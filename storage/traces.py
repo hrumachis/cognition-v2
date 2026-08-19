@@ -122,13 +122,40 @@ class TraceLog:
             name = str(event.data.get("module", "?"))
             by_module[name] = by_module.get(name, 0) + 1
         widths = [int(event.data.get("n", 0)) for event in routes]
-        return {
+        out: Dict[str, Any] = {
             "n_activations": len(activations),
             "n_signals": len(signals),
             "n_outputs": len(outputs),
             "n_route_decisions": len(routes),
             "mean_route_width": (sum(widths) / len(widths)) if widths else 0.0,
             "activations_by_module": by_module,
+        }
+        out.update(self.actuator_metrics())
+        return out
+
+    def actuator_metrics(self) -> Dict[str, float]:
+        """Last-action exploration diagnostics. Not a reward."""
+        evs = self.of_kind("actuator_explore")
+        empty = {
+            "actuator_n": 0.0,
+            "actuator_sat_frac": 0.0,
+            "actuator_mean_raw_eps": 0.0,
+            "actuator_mean_eff_eps": 0.0,
+            "actuator_zero_frac": 0.0,
+        }
+        if not evs:
+            return empty
+        n = float(len(evs))
+        sat = sum(1 for e in evs if e.data.get("saturated"))
+        zero = sum(1 for e in evs if e.data.get("zero_change"))
+        raw = [float(e.data.get("raw_abs") or 0.0) for e in evs]
+        eff = [float(e.data.get("eff_abs") or 0.0) for e in evs]
+        return {
+            "actuator_n": n,
+            "actuator_sat_frac": sat / n,
+            "actuator_mean_raw_eps": sum(raw) / n,
+            "actuator_mean_eff_eps": sum(eff) / n,
+            "actuator_zero_frac": zero / n,
         }
 
     def fingerprint(self) -> str:

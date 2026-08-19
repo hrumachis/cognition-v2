@@ -17,7 +17,7 @@ compose/resize.
 | P4 developmental-1 valid programs | NO |
 | P4 developmental-1 graph edits | 0 |
 | P4 self-construction claim | NOT TESTED YET |
-| P4B micro-goal reaching | VALID NEGATIVE |
+| P4B micro-goal reaching | rule CONFIRMED on direct state; organism A>R NOT CONFIRMED |
 
 Do not record “self-construction failed.” No structural action was
 executed, so graph editing was not tested.

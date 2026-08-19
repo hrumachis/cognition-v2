@@ -82,8 +82,8 @@ python main.py compare-phase4b
 
 F frozen actuator, R exploration only, A goal-relative update. The
 claim is A>R. `lr_pred` still `0.001`. No GoalManager. Results:
-`docs/PHASE4B_RESULTS.md`. Phase 4B is a valid negative (A vs R tied;
-0 online reaches).
+`docs/PHASE4B_RESULTS.md`. The local rule reaches when H is
+`[pos, target]`; the organism still does not (A vs R tied).
 
 ## Phase 0 must pass first
 

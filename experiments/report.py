@@ -55,6 +55,7 @@ def write_run(
         "n_outputs": compute["n_outputs"],
         "n_route_decisions": compute["n_route_decisions"],
         "mean_route_width": compute["mean_route_width"],
+        **organism.kernel.traces.actuator_metrics(),
     }
 
     manifest = {

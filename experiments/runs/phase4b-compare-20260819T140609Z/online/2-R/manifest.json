@@ -1,0 +1,15 @@
+{
+  "name": "p4b-2-R",
+  "phase": 4,
+  "seed": 2,
+  "source_hash": "c20cdd66d99722c3a94e9a99ee4a78070300d4ce61cf0aeb70c5937b888238b8",
+  "protocol_hash": "06090d6cc9e29a2941e6b5a81e282661bdbc7a3ea1427e3b7e658237a5f047fb",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "d77beca42920de332dab1458c0241d115b6389491cd88e2d11fbf6b3eed08382",
+  "end_state_hash": "929cc5bc46411928051dd9101a4093e4327910ebb7ef2baf3849a1f4245f5464",
+  "end_trace_hash": "30be60bac887756447f42559082a967529b75dc21b1cc4abe2970e3cc2273f21",
+  "clock": 769,
+  "created_utc": "2026-08-19T14:06:50.987590+00:00"
+}

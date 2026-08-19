@@ -44,6 +44,13 @@ class Organism:
     def apply_actuator_progress(self, progress: float) -> None:
         """Credit the last env.output action with goal-relative progress s."""
         out = self.output_module
+        stats = getattr(out, "last_actuator_stats", None)
+        if callable(stats):
+            payload = stats()
+            if payload is not None:
+                self.kernel.traces.record(
+                    self.kernel.clock, "actuator_explore", **payload
+                )
         apply = getattr(out, "apply_actuator_progress", None)
         if callable(apply):
             apply(float(progress))

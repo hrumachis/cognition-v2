@@ -1,53 +1,75 @@
 # Phase 4B results
 
 `lr_pred` stayed at `0.001`. No `lr_r`, no learned routing, no
-Workbench encoding change, no GoalManager.
+Workbench encoding change, no GoalManager. \(\eta\) and \(\sigma\) were
+not tuned.
 
-Matched arms, 10 seeds `[1,2,3,4,5,11,21,42,73,101]`.
+## Ledger
 
-- **F** — frozen actuator
-- **R** — exploration only (\(\sigma=0.05\))
-- **A** — adaptive actuator (\(\eta=0.001\), \(\sigma=0.05\))
+| item | status |
+| --- | --- |
+| Phase 4B implementation | GOOD |
+| action/consequence loop | CONFIRMED |
+| \(W_{\mathrm{act}}\) actually adapts | CONFIRMED |
+| local rule on direct `[pos, target]` | CONFIRMED |
+| organism A > R | NOT CONFIRMED |
+| micro-goal learning overall | NOT YET DECIDED |
+| remaining organism blocker | Output representation; ~70% actuator saturation |
 
-`python main.py compare-phase4b`  
+## Developmental-1 — raw \(\varepsilon\) credit — FROZEN
+
 `experiments/runs/phase4b-compare-20260819T134120Z/`
 
-The claim is **A>R** (mean distance lower, or more targets reached).
+10 seeds. Mean distance F/R/A = 1.320 / 1.318 / 1.319. Δ A vs R
+\(+3.5\times10^{-5}\) (5/10). Zero online reaches.
 
-## Online
+The learner credited raw \(\varepsilon\) even when `clamp` discarded it.
+That is a valid negative for **that** credit rule.
+
+## Credit correction
+
+\(\delta a = \mathrm{clamp}(a_{\mathrm{base}}+\varepsilon)-\mathrm{clamp}(a_{\mathrm{base}})\).
+Saturated outward noise is not credited.
+
+### Direct-state sanity (not the organism)
+
+`tests/test_phase4b_reach.py::test_direct_state_actuator_learns_to_reach`
+
+H is exactly `[pos_x, pos_y, target_x, target_y]`. Silent unsaturated
+`W_a=0`. Same \(\eta=0.001\), \(\sigma=0.05\). Adaptive closes distance
+and/or reaches; random exploration does not. Saturation fraction is low.
+The local rule can learn reaching when the facts are on the actuator.
+
+### Developmental-2 — organism F/R/A with \(\delta a\) credit
+
+`python main.py compare-phase4b`  
+`experiments/runs/phase4b-compare-20260819T140609Z/`
+
+10 seeds `[1,2,3,4,5,11,21,42,73,101]`.
 
 | | F | R | A |
 |---|---|---|---|
 | mean distance | 1.320 | 1.318 | 1.319 |
-| Δ dist A vs R | | | **+3.5e-5** (5/10) |
+| Δ dist A vs R | | | **+3.5e-5** (6/10) |
 | targets reached | 0 | 0 | 0 |
-| mean progress \(s\) (A) | | | **−0.010** |
+| sat. fraction | — | 0.736 | 0.660 |
+| mean \(\|\varepsilon\|\) | — | 0.040 | 0.040 |
+| mean \(\|\delta a\|\) | — | 0.030 | 0.030 |
+| zero-change fraction | — | 0.029 | 0.020 |
 
-No arm reached a target. A and R are indistinguishable. Several seeds
-have identical F/R/A finals: `env.output` is \(Y=\mathrm{clamp}(H+\sigma\varepsilon,[-1,1])\)
-on the first two coordinates, so a saturated \(H_{0,1}\) is not moved by
-\(\sigma=0.05\).
+Transfer (`target_seed=99`, learners off): A vs R still tied; 0.1 mean
+reaches on every arm.
 
-## Transfer (unseen `target_seed=99`, actuator frozen)
-
-| | F | R | A |
-|---|---|---|---|
-| mean distance | 1.688 | 1.688 | 1.688 |
-| Δ dist A vs R | | | **+1.3e-4** (5/10) |
-| mean targets reached | 0.1 | 0.1 | 0.1 |
-
-The 0.1 is one seed in ten, on every arm equally. Implanted \(W_a\) did
-not produce a reusable reach skill.
+F has no explore traces (\(\sigma=0\)). R/A keep ~70% of last actions
+on the clamp rails, but \(\delta a\) is usually nonzero (inward noise).
+Fixing false credit did not produce A>R.
 
 ## What this locks
 
-1. The 4B loop is live: last `env.output` is the action, `ReachEnv`
-   returns progress \(s\), only the `env.output` head updates, defaults
-   stay 0.
-2. **This one-step goal-relative rule, on identity Output heads, did not
-   learn to pursue a 2D target.** A>R is **not confirmed**.
-3. Do not tune \(\eta\) or \(\sigma\). Do not add a GoalManager or a
-   dedicated motor faculty.
-
-Phase 3 remains a valid negative. Phase 4 self-construction remains
-**not tested**. Phase 4B is a valid negative on this actuator rule.
+1. The 4B loop is live. \(W_a\) updates. Defaults stay 0.
+2. Raw-\(\varepsilon\) credit was a real bug. It is fixed. Dev-1 stays
+   on record.
+3. **The corrected rule works when H carries position and target.**
+4. **cognition-v2 Output does not.** A>R remains not confirmed. Do not
+   tune \(\eta\) or \(\sigma\). The next question is representation /
+   credit assignment through the graph, not learning-rate search.

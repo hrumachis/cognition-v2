@@ -75,7 +75,7 @@ The kernel has no `utility`, `reward`, or `goal` accumulator. Environments and m
 
 `WorkbenchResult` and `kernel.workbench.result` report what occurred (decode, opcode, execution_ok, failure stage, ids, graph deltas). They do not carry reward, utility, good, or bad. Construction `env.state` payload is the parity target, not hit.
 
-Reach progress \(s=\|e_t\|^2-\|e_{t+1}\|^2\) is a fact about the active target. It updates only the `env.output` actuator head. The kernel still has no utility accumulator. `lr_goal_actuator` and `actuator_exploration` default to 0.
+Reach progress \(s=\|e_t\|^2-\|e_{t+1}\|^2\) is a fact about the active target. It updates only the `env.output` actuator head, using post-clamp \(\delta a\), not raw exploration noise. The kernel still has no utility accumulator. `lr_goal_actuator` and `actuator_exploration` default to 0.
 
 ## Phase flags
 

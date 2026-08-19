@@ -104,6 +104,10 @@ class NeuralSphere(Module):
         self._act_seq = 0
         self._act_H: torch.Tensor | None = None
         self._act_eps: torch.Tensor | None = None
+        self._act_raw_abs: float = 0.0
+        self._act_eff_abs: float = 0.0
+        self._act_saturated: bool = False
+        self._act_zero_change: bool = False
         self._route_feat: torch.Tensor | None = None
         self._route_logits: torch.Tensor | None = None
         self._route_chosen: torch.Tensor | None = None
@@ -219,42 +223,70 @@ class NeuralSphere(Module):
     def payload_for(self, dest_socket: str) -> torch.Tensor:
         """Y_s = clamp(W_s H + b_s) for emit sockets; H for internal dests.
 
-        env.output may add exploration ε and cache (H, ε) for a later
-        goal-relative update. Other emit sockets are unperturbed.
+        env.output may add exploration and cache (H, effective δa) for a
+        later goal-relative update. Credit is the post-clamp change, not
+        the raw ε. Other emit sockets are unperturbed.
         """
         legal = SOCKET_ACCESS.get(dest_socket)
         if legal is not None and Access.EMIT in legal:
             self.ensure_actuator(dest_socket)
             y = self.W_act[dest_socket] @ self.H + self.b_act[dest_socket]
             if dest_socket == ENV_OUTPUT:
-                y = self._explore_env_output(y)
+                return self._explore_env_output(y)
             return torch.clamp(y, -1.0, 1.0).detach().clone()
         return self.H.detach().clone()
+
+    def _action_width(self, n: int) -> int:
+        dims = int(self._plasticity.config.actuator_action_dims)
+        if dims <= 0:
+            return n
+        return min(n, max(0, dims))
 
     def _explore_env_output(self, y: torch.Tensor) -> torch.Tensor:
         cfg = self._plasticity.config
         sigma = float(cfg.actuator_exploration)
-        if sigma <= 0:
-            if float(cfg.lr_goal_actuator) > 0:
-                self._act_H = self.H.detach().clone()
-                self._act_eps = torch.zeros_like(y)
-            return y
-        self._act_seq += 1
-        gen = torch.Generator(device="cpu")
-        gen.manual_seed((self._act_seed + self._act_seq * 104729) & 0xFFFFFFFF)
-        eps = torch.zeros_like(y)
-        dims = int(cfg.actuator_action_dims)
-        n = y.numel() if dims <= 0 else min(y.numel(), max(0, dims))
-        if n > 0:
-            noise = torch.randn(n, generator=gen, dtype=torch.float32) * sigma
-            eps[:n] = noise.to(device=y.device, dtype=y.dtype)
+        base = torch.clamp(y, -1.0, 1.0)
+        width = self._action_width(base.numel())
+        if sigma <= 0 and float(cfg.lr_goal_actuator) <= 0:
+            return base.detach().clone()
+        raw = torch.zeros_like(base)
+        if sigma > 0:
+            self._act_seq += 1
+            gen = torch.Generator(device="cpu")
+            gen.manual_seed((self._act_seed + self._act_seq * 104729) & 0xFFFFFFFF)
+            if width > 0:
+                noise = torch.randn(width, generator=gen, dtype=torch.float32) * sigma
+                raw[:width] = noise.to(device=base.device, dtype=base.dtype)
+        explored = torch.clamp(base + raw, -1.0, 1.0)
+        effective = explored - base
         self._act_H = self.H.detach().clone()
-        self._act_eps = eps.detach().clone()
-        return y + eps
+        self._act_eps = effective.detach().clone()
+        if width > 0:
+            self._act_raw_abs = float(raw[:width].abs().mean().item())
+            self._act_eff_abs = float(effective[:width].abs().mean().item())
+            self._act_saturated = bool((base[:width].abs() >= 1.0 - 1.0e-6).any().item())
+            self._act_zero_change = bool(effective[:width].abs().max().item() < 1.0e-12)
+        else:
+            self._act_raw_abs = 0.0
+            self._act_eff_abs = 0.0
+            self._act_saturated = False
+            self._act_zero_change = True
+        return explored.detach().clone()
+
+    def last_actuator_stats(self) -> dict | None:
+        if self._act_H is None or self._act_eps is None:
+            return None
+        return {
+            "saturated": bool(self._act_saturated),
+            "raw_abs": float(self._act_raw_abs),
+            "eff_abs": float(self._act_eff_abs),
+            "zero_change": bool(self._act_zero_change),
+        }
 
     def apply_actuator_progress(self, progress: float) -> None:
-        """Local: s = ||e_t||^2 - ||e_{t+1}||^2 credits the last env.output ε.
+        """Local: s = ||e_t||^2 - ||e_{t+1}||^2 credits effective δa.
 
+        δa = clamp(base+ε) - clamp(base). Unused saturated noise is 0.
         Updates only the env.output head. Not a kernel reward.
         """
         cfg = self._plasticity.config
@@ -269,12 +301,12 @@ class NeuralSphere(Module):
         w = self.W_act[ENV_OUTPUT]
         b = self.b_act[ENV_OUTPUT]
         h = self._act_H
-        eps = self._act_eps
-        if h.numel() != w.shape[1] or eps.numel() != w.shape[0]:
+        delta = self._act_eps
+        if h.numel() != w.shape[1] or delta.numel() != w.shape[0]:
             return
         s = float(progress)
-        w += eta * _clip(s * torch.outer(eps, h), cfg.max_delta)
-        b += eta * _clip(s * eps, cfg.max_delta)
+        w += eta * _clip(s * torch.outer(delta, h), cfg.max_delta)
+        b += eta * _clip(s * delta, cfg.max_delta)
 
     def apply_plasticity(self, ctx: PlasticityContext) -> None:
         del ctx
@@ -344,6 +376,10 @@ class NeuralSphere(Module):
         self._route_chosen = None
         self._act_H = None
         self._act_eps = None
+        self._act_raw_abs = 0.0
+        self._act_eff_abs = 0.0
+        self._act_saturated = False
+        self._act_zero_change = False
 
     def ensure_router(self, n_routes: int, generator: torch.Generator | None = None) -> None:
         """One learned score per outgoing internal route. Input is [H; P]."""

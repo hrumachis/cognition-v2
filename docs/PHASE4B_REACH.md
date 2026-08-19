@@ -30,18 +30,25 @@ s_t = \|e_t\|^2 - \|e_{t+1}\|^2,\quad e = g - x
 ## Mechanism
 
 \[
-a_t = W_a H_t + b_a + \sigma\varepsilon_t
+a_{\mathrm{base}} = \mathrm{clamp}(W_a H + b_a),\quad
+a = \mathrm{clamp}(a_{\mathrm{base}}+\varepsilon),\quad
+\delta a = a - a_{\mathrm{base}}
 \]
 
-Cache \(H_t\) and \(\varepsilon_t\). After the consequence,
+Cache \(H_t\) and \(\delta a\). After the consequence,
 
 \[
-\Delta W_a = \eta s_t \varepsilon_t H_t^\top
+\Delta W_a = \eta s_t\,\delta a\, H_t^\top
 \]
 
-and likewise for \(b_a\). Only the `env.output` head is updated.
-Exploration is restricted to the two action coordinates.
-Defaults: \(\eta=0\), \(\sigma=0\) (P0–P4A unchanged).
+and likewise for \(b_a\). Saturated outward noise has \(\delta a=0\) and
+is not credited. Only the `env.output` head is updated. Exploration is
+restricted to the two action coordinates. Defaults: \(\eta=0\),
+\(\sigma=0\) (P0–P4A unchanged). Do not tune \(\eta\) or \(\sigma\).
+
+Diagnostics (experimenter, not a kernel reward): fraction saturated,
+mean \(|\varepsilon|\), mean \(|\delta a|\), fraction of actions where
+exploration changed nothing.
 
 ## Arms
 
@@ -67,6 +74,7 @@ on unseen `target_seed=99`.
 
 ## Results
 
-See `docs/PHASE4B_RESULTS.md`. Short version: A>R is **not confirmed**
-(5/10, Δ distance ≈ 0). Zero online reaches. Do not tune \(\eta\) or
-\(\sigma\).
+See `docs/PHASE4B_RESULTS.md`. Direct-state sanity: the corrected rule
+**can** reach. Organism F/R/A with \(\delta a\) credit: A>R still **not
+confirmed** (~70% last-action saturation). Next question is Output's
+representation, not \(\eta\)/\(\sigma\).

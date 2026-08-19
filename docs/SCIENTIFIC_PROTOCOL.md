@@ -84,13 +84,15 @@ valid edits (A>R), not merely A>F.
 
 Phase 4B is micro-goal reaching (`docs/PHASE4B_REACH.md`). `ReachEnv`
 supplies position and target as facts. The last `env.output` of an inner
-window is the action. A local update \(\Delta W_a=\eta s\varepsilon H^\top\)
-with \(s=\|e_t\|^2-\|e_{t+1}\|^2\) adapts only the `env.output` head.
-Defaults \(\eta=\sigma=0\). Arms F/R/A; claim is A>R. `lr_pred` stays
-`0.001`. No GoalManager. `python main.py compare-phase4b`.
-**Phase 4B is NEGATIVE, scientifically valid:** A vs R Δ distance ≈ 0
-(5/10); 0 online reaches. Do not tune \(\eta\) or \(\sigma\). See
-`docs/PHASE4B_RESULTS.md`.
+window is the action. Credit is post-clamp \(\delta a\), not raw
+\(\varepsilon\): \(\Delta W_a=\eta s\,\delta a\, H^\top\). Defaults
+\(\eta=\sigma=0\). Arms F/R/A; claim is A>R. `lr_pred` stays `0.001`.
+No GoalManager. Do not tune \(\eta\) or \(\sigma\).
+Developmental-1 (raw \(\varepsilon\)) is a valid negative for that
+credit rule. After \(\delta a\) credit, a direct-state sanity control
+reaches; organism A>R is still not confirmed (~70% actuator saturation).
+The remaining question is Output representation, not \(\eta\)/\(\sigma\).
+See `docs/PHASE4B_RESULTS.md`.
 
 ## External measurements (not kernel rewards)
 

@@ -93,6 +93,75 @@ def test_defaults_leave_actuator_identity():
     assert out._plasticity.config.actuator_exploration == 0.0
 
 
+def test_saturated_outward_noise_is_not_credited():
+    cfg = PlasticityConfig(
+        enabled=True,
+        lr_pred=0.0,
+        lr_goal_actuator=0.5,
+        actuator_exploration=0.0,
+        max_delta=1.0,
+        actuator_action_dims=2,
+    )
+    gen = torch.Generator().manual_seed(1)
+    from kernel.permissions import Field, Origin
+
+    sphere = NeuralSphere(
+        1,
+        "Output",
+        4,
+        field=Field.OUTER,
+        origin=Origin.BOOTSTRAP,
+        device=torch.device("cpu"),
+        dtype=torch.float32,
+        generator=gen,
+        plasticity=cfg,
+        emission_threshold=0.0,
+    )
+    sphere.ensure_actuator(ENV_OUTPUT)
+    h = torch.tensor([1.0, 1.0, 0.0, 0.0])
+    sphere._act_H = h
+    sphere._act_eps = torch.zeros(4)
+    before = sphere.W_act[ENV_OUTPUT].detach().clone()
+    sphere.apply_actuator_progress(1.0)
+    assert torch.equal(sphere.W_act[ENV_OUTPUT], before)
+
+
+def test_effective_eps_is_post_clamp_change():
+    cfg = PlasticityConfig(
+        enabled=True,
+        lr_pred=0.0,
+        lr_goal_actuator=0.001,
+        actuator_exploration=0.2,
+        actuator_action_dims=2,
+    )
+    gen = torch.Generator().manual_seed(0)
+    from kernel.permissions import Field, Origin
+
+    sphere = NeuralSphere(
+        1,
+        "Output",
+        4,
+        field=Field.OUTER,
+        origin=Origin.BOOTSTRAP,
+        device=torch.device("cpu"),
+        dtype=torch.float32,
+        generator=gen,
+        plasticity=cfg,
+        emission_threshold=0.0,
+    )
+    sphere.ensure_actuator(ENV_OUTPUT)
+    sphere.H = torch.tensor([1.0, -1.0, 0.2, 0.0])
+    base = torch.clamp(sphere.W_act[ENV_OUTPUT] @ sphere.H + sphere.b_act[ENV_OUTPUT], -1.0, 1.0)
+    y = sphere.payload_for(ENV_OUTPUT)
+    assert torch.allclose(sphere._act_eps, y - base)
+    assert float(y.abs().max()) <= 1.0 + 1e-6
+    # Outward raw noise at ±1 cannot appear in effective δa.
+    if float(base[0]) >= 1.0 - 1e-6:
+        assert float(sphere._act_eps[0]) <= 1e-12
+    if float(base[1]) <= -1.0 + 1e-6:
+        assert float(sphere._act_eps[1]) >= -1e-12
+
+
 def test_exploration_is_only_on_env_output():
     cfg = PlasticityConfig(enabled=True, lr_pred=0.0, actuator_exploration=0.2, actuator_action_dims=2)
     gen = torch.Generator().manual_seed(0)
@@ -263,6 +332,33 @@ def test_v2_006_protocols_keep_lr_pred_and_defaults_differ():
     assert a.routing.mode == "fixed"
 
 
+def test_actuator_explore_traces_record_effective_credit():
+    flags = FeatureFlags(plasticity=True)
+    org = Organism(
+        tiny_config(
+            5,
+            flags=flags,
+            plasticity=PlasticityConfig(
+                enabled=True,
+                lr_pred=0.001,
+                lr_goal_actuator=0.001,
+                actuator_exploration=0.05,
+                actuator_action_dims=2,
+            ),
+        )
+    )
+    env = ReachEnv(seed=5, input_size=4, length=6, max_step=0.1)
+    simulate(org, env, ticks=6, inner=3)
+    evs = org.kernel.traces.of_kind("actuator_explore")
+    assert evs
+    metrics = org.kernel.traces.actuator_metrics()
+    assert metrics["actuator_n"] == float(len(evs))
+    assert "actuator_sat_frac" in metrics
+    assert "actuator_mean_raw_eps" in metrics
+    assert "actuator_mean_eff_eps" in metrics
+    assert "actuator_zero_frac" in metrics
+
+
 def test_no_goal_manager_package():
     root = Path(__file__).resolve().parents[1]
     for name in ("goal", "planner", "strategy", "goal_manager"):
@@ -299,3 +395,90 @@ def test_old_phase_simulate_still_forwards_every_output():
     assert env.n_receive >= 1
     # Without one_action_per_step, inner emissions are not collapsed to 1.
     assert not getattr(env, "one_action_per_step", False)
+
+
+def _direct_sphere(seed: int, lr: float, sigma: float) -> NeuralSphere:
+    from kernel.permissions import Field, Origin
+
+    cfg = PlasticityConfig(
+        enabled=True,
+        lr_pred=0.0,
+        lr_goal_actuator=lr,
+        actuator_exploration=sigma,
+        actuator_action_dims=2,
+        max_delta=1.0e-2,
+    )
+    gen = torch.Generator().manual_seed(seed)
+    sphere = NeuralSphere(
+        1,
+        "direct",
+        4,
+        field=Field.OUTER,
+        origin=Origin.BOOTSTRAP,
+        device=torch.device("cpu"),
+        dtype=torch.float32,
+        generator=gen,
+        plasticity=cfg,
+        emission_threshold=0.0,
+    )
+    sphere.ensure_actuator(ENV_OUTPUT)
+    # Identity W maps action to position and drives the motor into the
+    # rails. The sanity control keeps [pos, target] in H but starts from
+    # a silent unsaturated head so credit can be nonzero.
+    n = sphere.n_points
+    sphere.W_act[ENV_OUTPUT] = torch.zeros(n, n, dtype=sphere.dtype)
+    sphere.b_act[ENV_OUTPUT] = torch.zeros(n, dtype=sphere.dtype)
+    return sphere
+
+
+def _run_direct_reach(*, seed: int, length: int, lr: float, sigma: float):
+    """Mechanism check: H is exactly [pos_x, pos_y, target_x, target_y]."""
+    env = ReachEnv(seed=seed, input_size=4, length=length, max_step=0.1, reach_radius=0.12)
+    sphere = _direct_sphere(seed, lr, sigma)
+    obs = env.reset()
+    sat = 0
+    zero = 0
+    n = 0
+    for _ in range(length):
+        sphere.H = obs.to(dtype=sphere.dtype)
+        action = sphere.payload_for(ENV_OUTPUT)
+        stats = sphere.last_actuator_stats()
+        if stats is not None:
+            n += 1
+            sat += int(stats["saturated"])
+            zero += int(stats["zero_change"])
+        events = env.receive(action)
+        sphere.apply_actuator_progress(float(events[0].data["progress"]))
+        if env.done():
+            break
+        nxt = events[0].payload
+        if nxt is None:
+            break
+        obs = nxt
+    return env, sphere, {
+        "sat_frac": sat / max(1, n),
+        "zero_frac": zero / max(1, n),
+        "n": n,
+    }
+
+
+def test_direct_state_actuator_learns_to_reach():
+    """Corrected rule with unsaturated [pos, target] in H — not the organism."""
+    length = 4000
+    env_a, sphere_a, diag_a = _run_direct_reach(seed=11, length=length, lr=0.001, sigma=0.05)
+    env_r, sphere_r, diag_r = _run_direct_reach(seed=11, length=length, lr=0.0, sigma=0.05)
+    zeros = torch.zeros(4, 4)
+    assert not torch.allclose(sphere_a.W_act[ENV_OUTPUT], zeros, atol=1e-8)
+    assert torch.allclose(sphere_r.W_act[ENV_OUTPUT], zeros)
+    assert diag_a["sat_frac"] < 0.5
+    assert diag_a["zero_frac"] < 0.5
+    metrics_a = env_a.metrics()
+    metrics_r = env_r.metrics()
+    better_reach = metrics_a["targets_reached"] > metrics_r["targets_reached"]
+    better_dist = metrics_a["distance"] < metrics_r["distance"] - 1e-3
+    assert better_reach or better_dist, {
+        "A": metrics_a,
+        "R": metrics_r,
+        "diag_a": diag_a,
+        "diag_r": diag_r,
+    }

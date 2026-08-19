@@ -1,0 +1,15 @@
+{
+  "name": "p4b-73-A",
+  "phase": 4,
+  "seed": 73,
+  "source_hash": "c20cdd66d99722c3a94e9a99ee4a78070300d4ce61cf0aeb70c5937b888238b8",
+  "protocol_hash": "6aaee9aca8f941e72d9c4b1dcb505b6fc7f67678225b58b6e8dac2e7615351d6",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "b1560f2a2a38c4fca93bab6f1d714b6730809d0357c557d257703bb5149ebd93",
+  "end_state_hash": "0ed8d6dea3bde32e46c692cdb40d2c290333fa706c1b99ec5608791e2b731b97",
+  "end_trace_hash": "9e9b66b5dc85a37e8ae2245ab9b798c435292392f1aa1d03f6be3ddcc67ba979",
+  "clock": 769,
+  "created_utc": "2026-08-19T14:10:37.365521+00:00"
+}
