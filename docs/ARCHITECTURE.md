@@ -38,8 +38,8 @@ The kernel owns:
 
 - deterministic microtick scheduler
 - signal transport
-- timestamps and causal parent ids
-- authentic provenance (source/time are stamped, not supplied)
+- timestamps and causal activation ids
+- authentic provenance (source/time/cause are stamped, not supplied)
 - module identity (monotonic, never reused)
 - external socket permissions
 - module isolation (payloads are cloned at emission and at delivery)
@@ -53,15 +53,20 @@ It does not contain `reason`, `plan`, `remember`, `abstract`, `decide_strategy`,
 
 ## Signals
 
-A signal is `{id, source_module, source_socket, destination_module, destination_socket, payload, timestamp, causal_parent}`.
+A signal is `{id, source_module, source_socket, destination_module, destination_socket, payload, timestamp, causal_activation_id}`.
 
-The emitting module owns payload, destination, whether to emit, and delay (≥ 1 tick). The kernel owns id, source, timestamp, and causal parent.
+The emitting module owns payload, destination, whether to emit, and delay (≥ 1 tick). The kernel owns id, source, timestamp, and cause. Cause is the kernel `Activation` that produced the emission (`activation_id` plus the full list of incoming signal ids), not a parent the module may name.
 
 Computation is not strictly feed-forward: a module may emit 0..n signals after an activation.
 
 ## Sockets
 
-Internal sockets carry module↔module traffic. External sockets (`env.input`, `env.output`, `env.state`, `kernel.telemetry`, `kernel.resources`, `kernel.timing`, `kernel.workbench`) are capabilities the kernel grants. A sphere may propose `emit → env.output`; the socket layer decides whether that capability exists.
+Internal sockets carry module↔module traffic. External sockets are directional:
+
+- subscribe only: `env.input`, `env.state`, `kernel.telemetry`, `kernel.resources`, `kernel.timing`
+- emit only: `env.output`, `kernel.workbench`
+
+A sphere may propose `emit → env.output`; the socket layer decides whether that write capability exists. Kernel delivery to an explicit destination still requires a subscription.
 
 ## Neural spheres
 
@@ -75,7 +80,7 @@ For connected sizes \(N_A, N_B\),
 r = \max(N_A, N_B) / \min(N_A, N_B) \in \{1,\ldots,10\}
 \]
 
-must be an integer. Direction, signed weight \(w \in [-1,1]\), and fan ratio are stored separately. \(A \to B\) and \(B \to A\) are independent edges.
+must be an integer. Direction, per-line signed weights \(w_i \in [-1,1]\), and fan ratio are stored separately. There is one weight per physical harmonic line (`max(N_A, N_B)` lines). \(A \to B\) and \(B \to A\) are independent edges. Phase 0 keeps those line weights frozen.
 
 ## Initial organism
 

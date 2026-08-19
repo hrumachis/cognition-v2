@@ -1,8 +1,8 @@
 """Resource accounting. Measurements are facts, not a reward currency.
 
-The kernel reports CPU time, memory, signal count, queue depth, module
-count, parameter count and latency. It does not minimise CPU or maximise
-any scalar utility.
+Deterministic internal telemetry is the only channel that may enter the
+organism. Wall-clock CPU, OS memory and machine load are diagnostics for
+experiment reports and must never be injected as signals.
 """
 
 from __future__ import annotations
@@ -17,48 +17,64 @@ TELEMETRY_DIM = 16
 
 
 @dataclass
-class ResourceSnapshot:
+class DeterministicTelemetry:
     tick: int
-    cpu_seconds: float
-    memory_bytes: int
     signal_count: int
     queue_depth: int
     module_count: int
     parameter_count: int
-    latency_ticks: int
     connection_count: int
     structural_ops: int
+    latency_ticks: int
+    dropped_signals: int
 
     def as_vector(self, device: torch.device, dtype: torch.dtype) -> torch.Tensor:
-        """Fixed-width read-only measurement channel. Not a reward."""
+        """Organism-facing measurement channel. No wall-clock quantities."""
         values = [
             float(self.tick),
-            self.cpu_seconds,
-            float(self.memory_bytes),
             float(self.signal_count),
             float(self.queue_depth),
             float(self.module_count),
             float(self.parameter_count),
-            float(self.latency_ticks),
             float(self.connection_count),
             float(self.structural_ops),
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
+            float(self.latency_ticks),
+            float(self.dropped_signals),
         ]
-        vec = torch.tensor(values[:TELEMETRY_DIM], device=device, dtype=dtype)
-        # Compress large counts so downstream spheres stay in a stable range.
-        # This is a measurement encoding, not a utility transform.
+        vec = torch.zeros(TELEMETRY_DIM, device=device, dtype=dtype)
+        n = min(len(values), TELEMETRY_DIM)
+        vec[:n] = torch.tensor(values[:n], device=device, dtype=dtype)
         scale = torch.tensor(
-            [1e-3, 1.0, 1e-6, 1e-3, 1e-3, 1e-2, 1e-6, 1e-2, 1e-2, 1e-2]
-            + [1.0] * (TELEMETRY_DIM - 10),
+            [1e-3, 1e-3, 1e-3, 1e-2, 1e-6, 1e-2, 1e-2, 1e-2, 1e-3]
+            + [1.0] * (TELEMETRY_DIM - 9),
             device=device,
             dtype=dtype,
         )
         return torch.tanh(vec * scale)
+
+    def as_dict(self) -> dict:
+        return {
+            "tick": self.tick,
+            "signal_count": self.signal_count,
+            "queue_depth": self.queue_depth,
+            "module_count": self.module_count,
+            "parameter_count": self.parameter_count,
+            "connection_count": self.connection_count,
+            "structural_ops": self.structural_ops,
+            "latency_ticks": self.latency_ticks,
+            "dropped_signals": self.dropped_signals,
+        }
+
+
+@dataclass
+class ExternalDiagnostics:
+    """Host measurements. Never fed back into cognition."""
+
+    cpu_seconds: float
+    memory_bytes: int
+
+    def as_dict(self) -> dict:
+        return {"cpu_seconds": self.cpu_seconds, "memory_bytes": self.memory_bytes}
 
 
 @dataclass
@@ -97,25 +113,26 @@ class ResourceMeter:
             return 0
         return max(0, self.last_output_tick - self.last_input_tick)
 
-    def snapshot(
+    def telemetry(
         self,
         *,
         tick: int,
-        memory_bytes: int,
         queue_depth: int,
         module_count: int,
         parameter_count: int,
         connection_count: int,
-    ) -> ResourceSnapshot:
-        return ResourceSnapshot(
+    ) -> DeterministicTelemetry:
+        return DeterministicTelemetry(
             tick=tick,
-            cpu_seconds=self.cpu_seconds,
-            memory_bytes=memory_bytes,
             signal_count=self.signal_count,
             queue_depth=queue_depth,
             module_count=module_count,
             parameter_count=parameter_count,
-            latency_ticks=self.latency_ticks,
             connection_count=connection_count,
             structural_ops=self.structural_ops,
+            latency_ticks=self.latency_ticks,
+            dropped_signals=self.dropped_signals,
         )
+
+    def diagnostics(self, *, memory_bytes: int) -> ExternalDiagnostics:
+        return ExternalDiagnostics(cpu_seconds=self.cpu_seconds, memory_bytes=memory_bytes)

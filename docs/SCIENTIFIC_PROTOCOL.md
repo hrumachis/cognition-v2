@@ -54,7 +54,9 @@ Phase 4 in particular compares a Workbench-enabled organism against an identical
 
 ## Reproducibility
 
-Logical microticks, monotonic signal ids, per-module RNGs derived from `(seed, module_id)`, and cloned payloads. Two organisms built from the same seed and fed the same inputs must produce identical traces. Checkpoints restore weights, topology, queue, and clock.
+Logical microticks, monotonic signal ids, per-module RNGs derived from `(seed, module_id)`, and cloned payloads. Two organisms built from the same seed and fed the same inputs must produce identical `complete_state_hash` and `complete_trace_hash` values. Checkpoints restore weights, topology, queue, and clock. Wall-clock measurements are excluded from organism-facing telemetry so host timing cannot desynchronize twins.
+
+Each run under `experiments/runs/<id>/` writes tracked `manifest.json`, `protocol.yaml`, `report.json`, `metrics.csv`, and `trace_summary.json`. Tensors live in ignored `live/`. The manifest records source hash, protocol hash, seed, PyTorch version, device, dtype, and start/end state hashes.
 
 ## Teacher / LLM
 

@@ -54,7 +54,7 @@ def test_program_adds_and_emits():
             destination_socket="interface",
             payload=torch.tensor([2.0, 3.0, 0.0, 0.0]),
             timestamp=0,
-            causal_parent=None,
+            causal_activation_id=None,
         )
     ]
     ctx = ActivationContext(tick=0, dt=1, allowed_destinations=((9, "interface"),))
@@ -90,7 +90,7 @@ def test_branch_and_compare():
             destination_socket="interface",
             payload=torch.tensor([4.0, 1.0, 0.0, 0.0]),
             timestamp=0,
-            causal_parent=None,
+            causal_activation_id=None,
         )
     ]
     ctx = ActivationContext(tick=0, dt=1, allowed_destinations=())

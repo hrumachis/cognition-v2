@@ -1,0 +1,27 @@
+# Phase 0 — substrate validation. No plasticity, no self-construction.
+name: v2-001
+phase: 0
+seed: 42
+ticks: 32
+inner_ticks: 6
+organism:
+  cores: [100, 100, 100]
+  middles: [200, 200, 500, 500]
+  input_size: 100
+  output_size: 100
+  meta_size: 100
+  max_middle: 10
+features:
+  plasticity: false
+  learned_routing: false
+  workbench_create: false
+  workbench_connect: false
+  workbench_clone: false
+  workbench_retire: false
+  workbench_resize: false
+  workbench_compose: false
+  program_modules: false
+environment:
+  type: signal_prediction
+  period: 4
+  length: 32

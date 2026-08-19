@@ -2,6 +2,11 @@
 
 External measurement: next-signal prediction error.
 That measurement is *not* installed as a universal kernel reward.
+
+Temporal contract:
+    reset()  -> pattern 0; the next observe() is pattern 1
+    observe() -> the next unused pattern, then advances
+    receive() -> scores the organism's output against the *next* pattern
 """
 
 from __future__ import annotations
@@ -27,12 +32,14 @@ class SignalPredictionEnv(Environment):
         self.period = period
         self.length = length
         self._last_obs: Optional[torch.Tensor] = None
+        self._last_index: int = -1
         self.prediction_se: list[float] = []
 
     def reset(self) -> torch.Tensor:
-        self.t = 0
+        self.t = 1
         self._done = False
         self.prediction_se.clear()
+        self._last_index = 0
         obs = self._pattern(0, self.period)
         self._last_obs = obs
         return obs
@@ -41,20 +48,21 @@ class SignalPredictionEnv(Environment):
         if self.t >= self.length:
             self._done = True
             return None
-        obs = self._pattern(self.t, self.period)
+        idx = self.t
+        obs = self._pattern(idx, self.period)
         self._last_obs = obs
+        self._last_index = idx
         self.t += 1
         return obs
 
     def receive(self, output: torch.Tensor) -> list[EnvEvent]:
         if self._last_obs is None:
             return []
-        # The *next* pattern is the prediction target for the just-consumed tick.
-        target = self._pattern(self.t, self.period)
+        target = self._pattern(self._last_index + 1, self.period)
         n = min(output.numel(), target.numel())
         err = float(torch.mean((output[:n] - target[:n]) ** 2).item())
         self.prediction_se.append(err)
-        return [EnvEvent(kind="prediction_mismatch", data={"mse": err})]
+        return [EnvEvent(kind="prediction_mismatch", data={"mse": err, "target_index": self._last_index + 1})]
 
     def metrics(self) -> Dict[str, float]:
         mse = sum(self.prediction_se) / max(1, len(self.prediction_se))

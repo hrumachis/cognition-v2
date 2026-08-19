@@ -43,14 +43,21 @@ def test_kernel_stamps_source_not_the_module(organism: Organism):
     assert sig.source_module != KERNEL_MODULE_ID or src.id == KERNEL_MODULE_ID
 
 
-def test_emission_request_cannot_name_a_source():
-    assert "source_module" not in EmissionRequest.__dataclass_fields__
-    assert "timestamp" not in EmissionRequest.__dataclass_fields__
-    assert "id" not in EmissionRequest.__dataclass_fields__
+def test_emission_request_cannot_name_a_source_or_cause():
+    fields = EmissionRequest.__dataclass_fields__
+    for forbidden in ("source_module", "timestamp", "id", "causal_parent", "causal_activation_id"):
+        assert forbidden not in fields
 
 
-def test_causal_parent_is_preserved(organism: Organism, impulse: torch.Tensor):
+def test_kernel_stamps_causal_activation_id(organism: Organism, impulse: torch.Tensor):
     organism.inject(impulse)
     organism.run_ticks(6)
-    children = [e for e in organism.kernel.traces.of_kind("signal")]
-    assert children
+    activations = organism.kernel.traces.of_kind("activation")
+    signals = organism.kernel.traces.of_kind("signal")
+    assert activations
+    assert signals
+    act_ids = {e.data["activation_id"] for e in activations}
+    for event in signals:
+        assert event.data["causal_activation_id"] in act_ids
+    for event in activations:
+        assert isinstance(event.data["incoming"], list)

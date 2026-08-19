@@ -22,6 +22,8 @@ class ActivationContext:
     tick: int
     dt: int
     allowed_destinations: tuple[tuple[int, str], ...]
+    activation_id: int = 0
+    incoming_signal_ids: tuple[int, ...] = ()
     resource_vector: torch.Tensor | None = None
     timing_vector: torch.Tensor | None = None
 

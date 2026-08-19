@@ -6,8 +6,10 @@ whether to listen. Nothing here is a SelfModel.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Dict, List
+
+from storage.hashing import complete_trace_hash
 
 
 @dataclass(frozen=True)
@@ -34,15 +36,22 @@ class TraceLog:
     def of_kind(self, kind: str) -> List[TraceEvent]:
         return [e for e in self.events if e.kind == kind]
 
-    def fingerprint(self) -> tuple:
-        """Deterministic, comparable summary of the event stream."""
-        out = []
+    def fingerprint(self) -> str:
+        return complete_trace_hash(self)
+
+    def summary(self) -> Dict[str, Any]:
+        kinds: Dict[str, int] = {}
         for event in self.events:
-            payload = event.data.get("payload_sum")
-            dest = event.data.get("dest")
-            src = event.data.get("src")
-            out.append((event.tick, event.kind, src, dest, payload))
-        return tuple(out)
+            kinds[event.kind] = kinds.get(event.kind, 0) + 1
+        tail = [
+            {"tick": e.tick, "kind": e.kind, "data": e.data} for e in self.events[-32:]
+        ]
+        return {
+            "n_events": len(self.events),
+            "kinds": kinds,
+            "trace_hash": complete_trace_hash(self),
+            "tail": tail,
+        }
 
     def clear(self) -> None:
         self.events.clear()

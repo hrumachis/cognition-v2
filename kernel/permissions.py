@@ -18,7 +18,7 @@ from enum import Enum
 from typing import TYPE_CHECKING, Optional
 
 from kernel.errors import FeatureDisabled, PermissionDenied, ProtectedViolation
-from kernel.sockets import EXTERNAL_SOCKETS, KERNEL_WORKBENCH
+from kernel.sockets import Access, EXTERNAL_SOCKETS, KERNEL_WORKBENCH, SOCKET_ACCESS
 
 if TYPE_CHECKING:
     from substrate.module import Module
@@ -129,6 +129,8 @@ class PermissionGuard:
     def check_external_emit(self, module: Module, dest_name: str) -> None:
         if dest_name not in EXTERNAL_SOCKETS:
             return
+        if Access.EMIT not in SOCKET_ACCESS.get(dest_name, frozenset()):
+            raise PermissionDenied(f"{dest_name} is subscribe-only")
         if dest_name not in module.capabilities:
             raise PermissionDenied(
                 f"{module.name} is not permitted to emit to {dest_name}"

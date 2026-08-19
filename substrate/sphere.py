@@ -125,7 +125,6 @@ class NeuralSphere(Module):
             return []
 
         requests: List[EmissionRequest] = []
-        parent = incoming[0].id if incoming else None
         payload = self.H.detach().clone()
         if not payload_is_safe(payload):
             return []
@@ -137,7 +136,6 @@ class NeuralSphere(Module):
                     destination_socket=dest_socket,
                     payload=payload,
                     delay=1,
-                    causal_parent=parent,
                 )
             )
         return requests

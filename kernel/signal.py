@@ -1,14 +1,14 @@
 """Signals are the only inter-module interaction object.
 
 The emitting module owns payload, destination, whether/when to emit.
-The kernel owns id, source, timestamp, and causal parent. Those fields
-are stamped at emission time and cannot be supplied by a module.
+The kernel owns id, source, timestamp, and causal_activation_id.
+Those fields are stamped at emission time and cannot be supplied by a module.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
+from typing import Optional, Tuple
 
 import torch
 
@@ -20,8 +20,8 @@ KERNEL_MODULE_ID = 0
 class EmissionRequest:
     """What a module may ask the kernel to send.
 
-    ``source_module``, ``id``, ``timestamp``, and ``causal_parent`` are
-    intentionally absent: the kernel stamps those.
+    Provenance fields are intentionally absent. The kernel stamps
+    ``source_module``, ``id``, ``timestamp``, and ``causal_activation_id``.
     """
 
     source_socket: str
@@ -29,7 +29,20 @@ class EmissionRequest:
     destination_socket: str
     payload: torch.Tensor
     delay: int = 1
-    causal_parent: Optional[int] = None
+
+
+@dataclass(frozen=True)
+class Activation:
+    """Kernel-owned record of one module activation.
+
+    An activation may be caused by many incoming signals. Emissions produced
+    during it all carry this ``activation_id`` as their causal stamp.
+    """
+
+    activation_id: int
+    tick: int
+    module_id: int
+    incoming_signal_ids: Tuple[int, ...]
 
 
 @dataclass(frozen=True)
@@ -41,12 +54,7 @@ class Signal:
     destination_socket: str
     payload: torch.Tensor
     timestamp: int
-    causal_parent: Optional[int]
-
-    @property
-    def dt(self) -> Optional[int]:
-        """Age relative to the parent signal, if any. Kernel-owned time."""
-        return None
+    causal_activation_id: Optional[int]
 
 
 def clone_payload(payload: torch.Tensor) -> torch.Tensor:

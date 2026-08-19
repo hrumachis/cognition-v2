@@ -23,10 +23,11 @@ from kernel.errors import (
 )
 from kernel.module_registry import ModuleRegistry
 from kernel.permissions import Field, Origin, PermissionGuard
-from kernel.resources import ResourceMeter, ResourceSnapshot
+from kernel.resources import DeterministicTelemetry, ExternalDiagnostics, ResourceMeter
 from kernel.scheduler import Scheduler
 from kernel.signal import (
     KERNEL_MODULE_ID,
+    Activation,
     EmissionRequest,
     Signal,
     clone_payload,
@@ -37,7 +38,6 @@ from kernel.sockets import (
     ENV_OUTPUT,
     KERNEL_RESOURCES,
     KERNEL_TELEMETRY,
-    KERNEL_TIMING,
     KERNEL_WORKBENCH,
     EXTERNAL_SOCKETS,
     Socket,
@@ -47,9 +47,10 @@ from kernel.sockets import (
 )
 from kernel.workbench import Workbench
 from kernel.config import FeatureFlags, OrganismConfig
+from storage.hashing import tensor_hex
 from storage.traces import TraceLog
 from substrate.binary_vm import Instruction
-from substrate.connections import Connection, TopologyKind, clip_weight, harmonic_ratio
+from substrate.connections import Connection, TopologyKind, harmonic_ratio, line_weights
 from substrate.module import ActivationContext, Module, PlasticityContext
 from substrate.program_module import ProgramModule
 from substrate.sphere import NeuralSphere
@@ -73,6 +74,7 @@ class Kernel:
         self._incoming: Dict[int, List[Connection]] = defaultdict(list)
         self._next_connection_id = 1
         self._signal_seq = 1
+        self._activation_seq = 1
         self._generator = torch.Generator(device="cpu")
         self._generator.manual_seed(config.seed)
         self._last_outputs: List[torch.Tensor] = []
@@ -166,6 +168,13 @@ class Kernel:
     ) -> Connection:
         self.permissions.check_connect(source, dest, initial=initial)
         ratio = harmonic_ratio(source.n_points, dest.n_points)
+        weights = line_weights(
+            source.n_points,
+            dest.n_points,
+            weight,
+            device=self.device,
+            dtype=self.dtype,
+        )
         conn = Connection(
             id=self._next_connection_id,
             source_id=source.id,
@@ -174,10 +183,11 @@ class Kernel:
             dest_socket=dest_socket,
             source_n=source.n_points,
             dest_n=dest.n_points,
-            weight=clip_weight(weight),
+            weights=weights,
             fan_ratio=ratio,
             topology=TopologyKind.HARMONIC,
             frozen=frozen,
+            weights_learnable=False,
         )
         self._next_connection_id += 1
         self.connections.append(conn)
@@ -287,7 +297,14 @@ class Kernel:
     # Signals
     # ------------------------------------------------------------------
 
-    def stamp(self, requester: Module, request: EmissionRequest, timestamp: int) -> Signal:
+    def stamp(
+        self,
+        requester: Module,
+        request: EmissionRequest,
+        timestamp: int,
+        *,
+        causal_activation_id: Optional[int] = None,
+    ) -> Signal:
         if request.delay < 1:
             raise NumericalSafetyError("signal delay must be ≥ 1 tick")
         payload = clone_payload(request.payload).to(device=self.device, dtype=self.dtype)
@@ -311,7 +328,7 @@ class Kernel:
             destination_socket=dest_socket,
             payload=payload,
             timestamp=timestamp,
-            causal_parent=request.causal_parent,
+            causal_activation_id=causal_activation_id,
         )
         self._signal_seq += 1
         return sig
@@ -328,11 +345,18 @@ class Kernel:
             raise NumericalSafetyError("external payload is not finite")
         targets: Iterable[int]
         if destination is not None:
+            if not self.sockets.can_receive_external(destination, socket_name):
+                raise PermissionDenied(
+                    f"module {destination} is not subscribed to {socket_name}"
+                )
             targets = [destination]
         else:
             targets = sorted(self.sockets.subscribers.get(socket_name, set()))
         stamped = []
         for dest_id in targets:
+            if not self.sockets.can_receive_external(dest_id, socket_name):
+                self.resources.mark_drop()
+                continue
             sig = Signal(
                 id=self._signal_seq,
                 source_module=KERNEL_MODULE_ID,
@@ -341,7 +365,7 @@ class Kernel:
                 destination_socket="interface",
                 payload=payload,
                 timestamp=self.clock + 1,
-                causal_parent=None,
+                causal_activation_id=None,
             )
             self._signal_seq += 1
             try:
@@ -357,7 +381,7 @@ class Kernel:
                 self.clock,
                 "input",
                 socket=socket_name,
-                payload_sum=float(payload.sum().item()),
+                payload_hash=tensor_hex(payload),
                 n=int(payload.numel()),
             )
         return stamped
@@ -408,11 +432,21 @@ class Kernel:
                 replace(sig, payload=clone_payload(sig.payload)) for sig in by_dest[dest_id]
             ]
             module = self.registry.get(dest_id)
+            incoming_ids = tuple(sig.id for sig in incoming)
+            activation = Activation(
+                activation_id=self._activation_seq,
+                tick=tick,
+                module_id=module.id,
+                incoming_signal_ids=incoming_ids,
+            )
+            self._activation_seq += 1
             self._project_incoming(module, incoming)
             ctx = ActivationContext(
                 tick=tick,
                 dt=1,
                 allowed_destinations=self._allowed_destinations(module),
+                activation_id=activation.activation_id,
+                incoming_signal_ids=incoming_ids,
                 resource_vector=None,
                 timing_vector=None,
             )
@@ -429,8 +463,10 @@ class Kernel:
                 "activation",
                 module=module.name,
                 id=module.id,
+                activation_id=activation.activation_id,
+                incoming=list(incoming_ids),
                 n_in=len(incoming),
-                activity=module.activity(),
+                state_hash=tensor_hex(module.H),
             )
             if self.flags.plasticity:
                 actual = self._pending_actuals.pop(module.id, incoming[0].payload)
@@ -444,7 +480,9 @@ class Kernel:
                     )
                 )
                 self.traces.record(tick, "weights", module=module.name)
-            self._dispatch_requests(module, requests, tick)
+            self._dispatch_requests(
+                module, requests, tick, causal_activation_id=activation.activation_id
+            )
 
         for sig in external_out:
             self._last_outputs.append(sig.payload.detach().clone())
@@ -453,7 +491,8 @@ class Kernel:
                 tick,
                 "output",
                 src=sig.source_module,
-                payload_sum=float(sig.payload.sum().item()),
+                payload_hash=tensor_hex(sig.payload),
+                causal_activation_id=sig.causal_activation_id,
             )
         for sig in workbench_requests:
             if self.flags.workbench_create or self.flags.workbench_connect:
@@ -515,9 +554,9 @@ class Kernel:
         else:
             for conn in self._edges.get(module.id, []):
                 dests.append((conn.dest_id, conn.dest_socket))
-        if ENV_OUTPUT in module.capabilities:
+        if self.sockets.can_emit_external(module.id, ENV_OUTPUT):
             dests.append((KERNEL_MODULE_ID, ENV_OUTPUT))
-        if KERNEL_WORKBENCH in module.capabilities and (
+        if self.sockets.can_emit_external(module.id, KERNEL_WORKBENCH) and (
             self.flags.workbench_create or self.flags.workbench_connect
         ):
             dests.append((KERNEL_MODULE_ID, KERNEL_WORKBENCH))
@@ -542,7 +581,14 @@ class Kernel:
             chosen.append((conn.dest_id, conn.dest_socket))
         return chosen
 
-    def _dispatch_requests(self, module: Module, requests: Sequence[EmissionRequest], tick: int) -> None:
+    def _dispatch_requests(
+        self,
+        module: Module,
+        requests: Sequence[EmissionRequest],
+        tick: int,
+        *,
+        causal_activation_id: int,
+    ) -> None:
         for request in requests:
             if request.payload.abs().max().item() < self.config.drop_payload_eps:
                 self.resources.mark_drop()
@@ -554,10 +600,14 @@ class Kernel:
                 destination_socket=request.destination_socket,
                 payload=request.payload,
                 delay=max(1, request.delay),
-                causal_parent=request.causal_parent,
             )
             try:
-                signal = self.stamp(module, stamped_req, tick + stamped_req.delay)
+                signal = self.stamp(
+                    module,
+                    stamped_req,
+                    tick + stamped_req.delay,
+                    causal_activation_id=causal_activation_id,
+                )
                 self.scheduler.enqueue(signal)
                 self.resources.mark_signal()
                 self.traces.record(
@@ -566,8 +616,9 @@ class Kernel:
                     src=module.name,
                     dest=request.destination_module,
                     dest_socket=request.destination_socket,
-                    payload_sum=float(signal.payload.sum().item()),
+                    payload_hash=tensor_hex(signal.payload),
                     id=signal.id,
+                    causal_activation_id=causal_activation_id,
                 )
             except (PermissionDenied, ProtectedViolation, NumericalSafetyError, ResourceLimit):
                 self.resources.mark_drop()
@@ -577,9 +628,8 @@ class Kernel:
             return
         if self.clock % self.config.telemetry_period != 0:
             return
-        snap = self.snapshot_resources()
-        vec = snap.as_vector(self.device, self.dtype)
-        # Broadcast to telemetry subscribers (Meta-0, etc.).
+        vec = self.snapshot_telemetry().as_vector(self.device, self.dtype)
+        # Broadcast deterministic facts only. Never wall-clock CPU or OS memory.
         for dest_id in sorted(self.sockets.subscribers.get(KERNEL_TELEMETRY, set())):
             module = self.registry.get(dest_id)
             padded = torch.zeros(module.n_points, device=self.device, dtype=self.dtype)
@@ -593,15 +643,21 @@ class Kernel:
             padded[:n] = vec[:n]
             self.inject_external(KERNEL_RESOURCES, padded, destination=dest_id)
 
-    def snapshot_resources(self) -> ResourceSnapshot:
-        return self.resources.snapshot(
+    def snapshot_telemetry(self) -> DeterministicTelemetry:
+        return self.resources.telemetry(
             tick=self.clock,
-            memory_bytes=self.registry.memory_bytes(),
             queue_depth=self.scheduler.depth,
             module_count=len(self.registry),
             parameter_count=self.registry.parameter_count(),
             connection_count=len(self.connections),
         )
+
+    def snapshot_diagnostics(self) -> ExternalDiagnostics:
+        return self.resources.diagnostics(memory_bytes=self.registry.memory_bytes())
+
+    def snapshot_resources(self) -> DeterministicTelemetry:
+        """Deterministic facts only. Wall-clock lives in snapshot_diagnostics()."""
+        return self.snapshot_telemetry()
 
     def save(self, path) -> None:
         from kernel.persistence import dump_kernel

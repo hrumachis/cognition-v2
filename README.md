@@ -26,4 +26,6 @@ pytest
 
 ## Phase 0 must pass first
 
-Signals route, spheres stay finite, modules cannot forge provenance or touch each other's state, harmonic fans are exact, the protected seed cannot be removed or rewired, checkpoints restore, and two identical seeds replay identical traces.
+Signals route, spheres stay finite, modules cannot forge provenance or touch each other's state, harmonic fans are exact, the protected seed cannot be removed or rewired, checkpoints restore, and two identical seeds replay identical state and trace hashes.
+
+A run writes tracked artifacts under `experiments/runs/<id>/` (`manifest.json`, `protocol.yaml`, `report.json`, `metrics.csv`, `trace_summary.json`). Checkpoints stay in ignored `live/`.

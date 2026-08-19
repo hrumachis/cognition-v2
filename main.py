@@ -19,7 +19,9 @@ import torch
 import yaml
 
 from environments import make_environment
+from experiments.report import write_run
 from organism import FeatureFlags, Organism, OrganismConfig
+from storage.hashing import complete_state_hash, complete_trace_hash
 from substrate.plasticity import PlasticityConfig
 
 
@@ -83,12 +85,16 @@ def run_protocol(path: Path) -> int:
     )
     ticks = int(spec.get("ticks", 32))
     inner = int(spec.get("inner_ticks", 6))
+    start_hash = complete_state_hash(organism.kernel)
     obs = env.reset()
     organism.inject(obs)
-    for _ in range(ticks):
+    metrics_rows: list[dict] = []
+    for step_i in range(ticks):
         outputs = organism.step(inner_ticks=inner)
         for payload in outputs:
             env.receive(payload)
+        row = {"step": step_i, **env.metrics()}
+        metrics_rows.append(row)
         if env.done():
             break
         nxt = env.observe()
@@ -99,20 +105,15 @@ def run_protocol(path: Path) -> int:
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     name = spec.get("name", path.stem)
     out_dir = Path("experiments") / "runs" / f"{name}-{stamp}"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    organism.checkpoint(out_dir / "checkpoint.pt")
-    report = {
-        "name": name,
-        "phase": spec.get("phase"),
-        "seed": cfg.seed,
-        "clock": organism.kernel.clock,
-        "metrics": env.metrics(),
-        "resources": organism.kernel.snapshot_resources().__dict__,
-        "modules": len(organism.kernel.registry),
-        "connections": len(organism.kernel.connections),
-        "trace_events": len(organism.kernel.traces.events),
-    }
-    (out_dir / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    report = write_run(
+        out_dir=out_dir,
+        protocol_path=path,
+        spec=spec,
+        organism=organism,
+        env=env,
+        start_hash=start_hash,
+        metrics_rows=metrics_rows,
+    )
     print(json.dumps(report, indent=2))
     print(f"wrote {out_dir}")
     return 0
@@ -151,7 +152,14 @@ def run_validate() -> int:
     b.inject(impulse)
     a.run_ticks(8)
     b.run_ticks(8)
-    check("determinism-traces", a.kernel.traces.fingerprint() == b.kernel.traces.fingerprint())
+    check(
+        "determinism-state",
+        complete_state_hash(a.kernel) == complete_state_hash(b.kernel),
+    )
+    check(
+        "determinism-traces",
+        complete_trace_hash(a.kernel.traces) == complete_trace_hash(b.kernel.traces),
+    )
     check("signals-moved", any(e.kind == "signal" for e in a.kernel.traces.events))
     check("output-emitted", any(e.kind == "output" for e in a.kernel.traces.events))
     core = a.kernel.registry.require("Core-0")

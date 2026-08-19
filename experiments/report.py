@@ -1,0 +1,85 @@
+"""Tracked experiment artifacts. Live tensors stay under live/ and are ignored."""
+
+from __future__ import annotations
+
+import csv
+import json
+import shutil
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, List
+
+import torch
+
+from storage.hashing import complete_state_hash, complete_trace_hash, protocol_hash, source_hash
+
+
+def write_run(
+    *,
+    out_dir: Path,
+    protocol_path: Path,
+    spec: Dict[str, Any],
+    organism: Any,
+    env: Any,
+    start_hash: str,
+    metrics_rows: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    live = out_dir / "live"
+    live.mkdir(parents=True, exist_ok=True)
+    organism.checkpoint(live / "checkpoint.pt")
+
+    proto_copy = out_dir / "protocol.yaml"
+    shutil.copyfile(protocol_path, proto_copy)
+
+    end_state = complete_state_hash(organism.kernel)
+    end_trace = complete_trace_hash(organism.kernel.traces)
+    telemetry = organism.kernel.snapshot_telemetry().as_dict()
+    diagnostics = organism.kernel.snapshot_diagnostics().as_dict()
+
+    manifest = {
+        "name": spec.get("name", protocol_path.stem),
+        "phase": spec.get("phase"),
+        "seed": organism.config.seed,
+        "source_hash": source_hash(),
+        "protocol_hash": protocol_hash(spec),
+        "torch_version": torch.__version__,
+        "device": str(organism.kernel.device),
+        "dtype": str(organism.kernel.dtype),
+        "start_state_hash": start_hash,
+        "end_state_hash": end_state,
+        "end_trace_hash": end_trace,
+        "clock": organism.kernel.clock,
+        "created_utc": datetime.now(timezone.utc).isoformat(),
+    }
+    report = {
+        **manifest,
+        "metrics": env.metrics(),
+        "telemetry": telemetry,
+        "diagnostics": diagnostics,
+        "modules": len(organism.kernel.registry),
+        "connections": len(organism.kernel.connections),
+        "trace_events": len(organism.kernel.traces.events),
+    }
+    (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    (out_dir / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    (out_dir / "trace_summary.json").write_text(
+        json.dumps(organism.kernel.traces.summary(), indent=2), encoding="utf-8"
+    )
+    _write_metrics_csv(out_dir / "metrics.csv", metrics_rows)
+    return report
+
+
+def _write_metrics_csv(path: Path, rows: List[Dict[str, Any]]) -> None:
+    if not rows:
+        path.write_text("step\n", encoding="utf-8")
+        return
+    fields: List[str] = []
+    for row in rows:
+        for key in row:
+            if key not in fields:
+                fields.append(key)
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)

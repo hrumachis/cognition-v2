@@ -15,7 +15,7 @@ def _sig(sid: int, ts: int) -> Signal:
         destination_socket="interface",
         payload=torch.tensor([float(sid)]),
         timestamp=ts,
-        causal_parent=None,
+        causal_activation_id=None,
     )
 
 

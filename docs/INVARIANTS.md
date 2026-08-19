@@ -35,7 +35,15 @@ Self-created modules cannot attach directly to protected cores. Interaction goes
 
 ## Provenance
 
-`EmissionRequest` has no `source_module`, `id`, or `timestamp`. The kernel stamps those from the activating module and the scheduler clock. Modules cannot forge source or time.
+`EmissionRequest` has no `source_module`, `id`, `timestamp`, or causal field. The kernel stamps those from the activating module, the scheduler clock, and the kernel-owned `Activation` that collected every incoming signal id. Modules cannot forge source, time, or cause.
+
+## Deterministic telemetry
+
+Only logical facts may enter the organism through `kernel.telemetry` / `kernel.resources`:
+
+tick, signal count, queue depth, module count, parameter count, connection count, structural ops, logical latency, dropped signals.
+
+Wall-clock CPU, wall latency, OS memory and machine load are external diagnostics. They are written into experiment reports and never injected as signals.
 
 ## Isolation
 
@@ -43,7 +51,7 @@ Modules never receive another module object. Incoming payloads are detached-and-
 
 ## No global reward currency
 
-The kernel has no `utility`, `reward`, or `goal` accumulator. Environments and modules emit fact channels (`prediction_mismatch`, `task_outcome`, CPU seconds, queue depth, …). Local plasticity may use locally available signals. Nothing in the kernel maximises a scalar.
+The kernel has no `utility`, `reward`, or `goal` accumulator. Environments and modules emit fact channels (`prediction_mismatch`, `task_outcome`, queue depth, …). Local plasticity may use locally available signals. Nothing in the kernel maximises a scalar. Wall-clock CPU seconds are a host diagnostic, not a fact the organism observes.
 
 ## Phase flags
 

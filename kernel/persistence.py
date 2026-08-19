@@ -14,6 +14,7 @@ import torch
 
 from kernel.permissions import Field, Origin
 from kernel.signal import Signal
+from kernel.sockets import Access
 from storage.snapshots import read_snapshot, write_snapshot
 from storage.state import ConnectionState, ModuleState, OrganismState, SignalState
 from substrate.connections import Connection, TopologyKind
@@ -29,6 +30,12 @@ def dump_kernel(kernel: Kernel, path: Path) -> None:
         program_hex = None
         if hasattr(module, "program"):
             program_hex = bytes(module.program).hex()
+        emit = sorted(kernel.sockets.emit_caps.get(module.id, set()))
+        subscribe = sorted(
+            name
+            for name, subs in kernel.sockets.subscribers.items()
+            if module.id in subs
+        )
         modules.append(
             ModuleState(
                 id=module.id,
@@ -40,7 +47,8 @@ def dump_kernel(kernel: Kernel, path: Path) -> None:
                 protected=module.protected,
                 anchor=module.anchor,
                 frozen=module.frozen,
-                capabilities=sorted(module.capabilities),
+                emit_sockets=emit,
+                subscribe_sockets=subscribe,
                 sockets=sorted(module.sockets),
                 program_hex=program_hex,
             )
@@ -59,10 +67,11 @@ def dump_kernel(kernel: Kernel, path: Path) -> None:
             dest_socket=c.dest_socket,
             source_n=c.source_n,
             dest_n=c.dest_n,
-            weight=c.weight,
+            weights=c.weights.detach().cpu().tolist(),
             fan_ratio=c.fan_ratio,
             topology=c.topology.value,
             frozen=c.frozen,
+            weights_learnable=c.weights_learnable,
         )
         for c in kernel.connections
     ]
@@ -77,13 +86,14 @@ def dump_kernel(kernel: Kernel, path: Path) -> None:
                 destination_socket=sig.destination_socket,
                 payload=sig.payload.detach().cpu().tolist(),
                 timestamp=sig.timestamp,
-                causal_parent=sig.causal_parent,
+                causal_activation_id=sig.causal_activation_id,
             )
         )
     state = OrganismState(
-        version=1,
+        version=2,
         clock=kernel.clock,
         signal_seq=kernel._signal_seq,
+        activation_seq=kernel._activation_seq,
         next_module_id=kernel.registry._next_id,
         next_connection_id=kernel._next_connection_id,
         seed=kernel.config.seed,
@@ -92,26 +102,22 @@ def dump_kernel(kernel: Kernel, path: Path) -> None:
         connections=connections,
         queue=queue,
         resource_signal_count=kernel.resources.signal_count,
-        resource_cpu=kernel.resources.cpu_seconds,
+        resource_dropped=kernel.resources.dropped_signals,
         resource_structural=kernel.resources.structural_ops,
     )
     write_snapshot(path, state, tensors)
 
 
 def load_into_kernel(kernel: Kernel, path: Path) -> None:
-    """Restore a checkpoint into an already-constructed kernel of the same seed.
-
-    The organism builder is expected to have recreated the protected seed
-    first; this function then overlays weights, extra modules, connections
-    and the queue.
-    """
+    """Restore a checkpoint into an already-constructed kernel of the same seed."""
     meta, tensors = read_snapshot(path)
     kernel.scheduler.restore(int(meta["clock"]), [])
     kernel._signal_seq = int(meta["signal_seq"])
+    kernel._activation_seq = int(meta.get("activation_seq", 1))
     kernel.registry._next_id = int(meta["next_module_id"])
     kernel._next_connection_id = int(meta["next_connection_id"])
     kernel.resources.signal_count = int(meta.get("resource_signal_count", 0))
-    kernel.resources.cpu_seconds = float(meta.get("resource_cpu", 0.0))
+    kernel.resources.dropped_signals = int(meta.get("resource_dropped", 0))
     kernel.resources.structural_ops = int(meta.get("resource_structural", 0))
     for key, value in (meta.get("flags") or {}).items():
         if hasattr(kernel.flags, key):
@@ -134,15 +140,38 @@ def load_into_kernel(kernel: Kernel, path: Path) -> None:
             )
         module = kernel.registry.get(mid)
         module.frozen = bool(mstate["frozen"])
-        module.capabilities = set(mstate.get("capabilities") or [])
-        for cap in module.capabilities:
-            kernel.sockets.grant(module.id, cap)
+        kernel.sockets.emit_caps.pop(module.id, None)
+        for subs in kernel.sockets.subscribers.values():
+            subs.discard(module.id)
+        emit = list(mstate.get("emit_sockets") or [])
+        subscribe = list(mstate.get("subscribe_sockets") or mstate.get("capabilities") or [])
+        module.capabilities = set(emit) | set(subscribe)
+        from kernel.sockets import SOCKET_ACCESS
+
+        for name in emit:
+            if Access.EMIT in SOCKET_ACCESS.get(name, frozenset()):
+                kernel.sockets.grant(module.id, name, Access.EMIT)
+        for name in subscribe:
+            if Access.SUBSCRIBE in SOCKET_ACCESS.get(name, frozenset()):
+                kernel.sockets.grant(module.id, name, Access.SUBSCRIBE)
         packed = tensors.get(str(mid), {})
         module.load_tensors({k: v.to(device=kernel.device, dtype=kernel.dtype) for k, v in packed.items()})
 
     kernel.connections.clear()
     kernel._edges.clear()
     for cstate in meta["connections"]:
+        if "weights" in cstate:
+            weights = torch.tensor(cstate["weights"], device=kernel.device, dtype=kernel.dtype)
+        else:
+            from substrate.connections import line_weights
+
+            weights = line_weights(
+                int(cstate["source_n"]),
+                int(cstate["dest_n"]),
+                float(cstate.get("weight", 0.0)),
+                device=kernel.device,
+                dtype=kernel.dtype,
+            )
         conn = Connection(
             id=int(cstate["id"]),
             source_id=int(cstate["source_id"]),
@@ -151,10 +180,11 @@ def load_into_kernel(kernel: Kernel, path: Path) -> None:
             dest_socket=cstate["dest_socket"],
             source_n=int(cstate["source_n"]),
             dest_n=int(cstate["dest_n"]),
-            weight=float(cstate["weight"]),
+            weights=weights,
             fan_ratio=int(cstate["fan_ratio"]),
             topology=TopologyKind(cstate["topology"]),
             frozen=bool(cstate["frozen"]),
+            weights_learnable=bool(cstate.get("weights_learnable", False)),
         )
         kernel.connections.append(conn)
     kernel._rebuild_indices()
@@ -162,6 +192,7 @@ def load_into_kernel(kernel: Kernel, path: Path) -> None:
     restored = []
     for sstate in meta["queue"]:
         payload = torch.tensor(sstate["payload"], device=kernel.device, dtype=kernel.dtype)
+        causal = sstate.get("causal_activation_id", sstate.get("causal_parent"))
         restored.append(
             Signal(
                 id=int(sstate["id"]),
@@ -171,7 +202,7 @@ def load_into_kernel(kernel: Kernel, path: Path) -> None:
                 destination_socket=sstate["destination_socket"],
                 payload=payload,
                 timestamp=int(sstate["timestamp"]),
-                causal_parent=sstate["causal_parent"],
+                causal_activation_id=causal,
             )
         )
     kernel.scheduler.restore(int(meta["clock"]), restored)

@@ -53,3 +53,24 @@ def test_signed_weight_does_not_flip_direction():
     excitatory = harmonic_project(src, 4, 8, 0.5)
     inhibitory = harmonic_project(src, 4, 8, -0.5)
     assert torch.allclose(inhibitory, -excitatory)
+
+
+def test_per_line_weights_equal_size():
+    src = torch.tensor([1.0, -2.0, 0.5])
+    w = torch.tensor([0.5, -1.0, 0.25])
+    out = harmonic_project(src, 3, 3, w)
+    assert torch.allclose(out, src * w)
+
+
+def test_per_line_weights_fan_up():
+    src = torch.tensor([1.0, 2.0])
+    w = torch.tensor([0.5, -0.5, 1.0, 0.0])
+    out = harmonic_project(src, 2, 4, w)
+    assert torch.allclose(out, torch.tensor([0.5, -0.5, 2.0, 0.0]))
+
+
+def test_per_line_weights_fan_down():
+    src = torch.tensor([1.0, 3.0, 5.0, 7.0])
+    w = torch.tensor([1.0, 0.0, 1.0, 0.0])
+    out = harmonic_project(src, 4, 2, w)
+    assert torch.allclose(out, torch.tensor([0.5, 2.5]))

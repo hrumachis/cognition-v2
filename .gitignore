@@ -7,6 +7,5 @@ dist/
 build/
 .venv/
 venv/
-experiments/runs/*
-!experiments/runs/.gitkeep
+experiments/runs/*/live/
 *.pt

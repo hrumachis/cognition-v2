@@ -15,10 +15,11 @@ class ConnectionState:
     dest_socket: str
     source_n: int
     dest_n: int
-    weight: float
+    weights: List[float]
     fan_ratio: int
     topology: str
     frozen: bool
+    weights_learnable: bool = False
 
 
 @dataclass
@@ -32,7 +33,8 @@ class ModuleState:
     protected: bool
     anchor: bool
     frozen: bool
-    capabilities: List[str]
+    emit_sockets: List[str]
+    subscribe_sockets: List[str]
     sockets: List[str]
     program_hex: Optional[str] = None
 
@@ -46,7 +48,7 @@ class SignalState:
     destination_socket: str
     payload: List[float]
     timestamp: int
-    causal_parent: Optional[int]
+    causal_activation_id: Optional[int]
 
 
 @dataclass
@@ -54,6 +56,7 @@ class OrganismState:
     version: int
     clock: int
     signal_seq: int
+    activation_seq: int
     next_module_id: int
     next_connection_id: int
     seed: int
@@ -62,7 +65,7 @@ class OrganismState:
     connections: List[ConnectionState] = field(default_factory=list)
     queue: List[SignalState] = field(default_factory=list)
     resource_signal_count: int = 0
-    resource_cpu: float = 0.0
+    resource_dropped: int = 0
     resource_structural: int = 0
 
     def as_dict(self) -> Dict[str, Any]:

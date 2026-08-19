@@ -69,9 +69,9 @@ class ProgramModule(Module):
         if self.delay_remaining > 0:
             self.delay_remaining -= 1
             return []
-        return self._run(ctx, incoming[0].id if incoming else None)
+        return self._run(ctx)
 
-    def _run(self, ctx: ActivationContext, parent: int | None) -> List[EmissionRequest]:
+    def _run(self, ctx: ActivationContext) -> List[EmissionRequest]:
         emitted: List[EmissionRequest] = []
         steps = 0
         n_inst = len(self.instructions)
@@ -142,7 +142,6 @@ class ProgramModule(Module):
                                 destination_socket=dest_socket,
                                 payload=payload,
                                 delay=1,
-                                causal_parent=parent,
                             )
                         )
                 del sock_unused

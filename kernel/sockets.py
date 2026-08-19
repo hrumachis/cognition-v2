@@ -1,16 +1,17 @@
 """Internal and external sockets.
 
 Internal sockets carry module↔module signals.
-External sockets are kernel-controlled capabilities (input, output, telemetry,
-resources, timing, workbench). A module may *propose* an emission to an
-external socket; the kernel decides whether that capability exists.
+External sockets are kernel-controlled capabilities. Subscribe (read) and
+emit (write) are independent permissions.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Dict, Optional, Set, Tuple
+from typing import Dict, FrozenSet, Optional, Set, Tuple
+
+from kernel.errors import PermissionDenied
 
 
 class SocketKind(str, Enum):
@@ -27,6 +28,11 @@ class SocketDirection(str, Enum):
     IN = "in"
     OUT = "out"
     INOUT = "inout"
+
+
+class Access(str, Enum):
+    SUBSCRIBE = "subscribe"
+    EMIT = "emit"
 
 
 # Kernel-owned external socket names.
@@ -50,6 +56,17 @@ EXTERNAL_SOCKETS = frozenset(
     }
 )
 
+# Physics of each external socket: which accesses exist at all.
+SOCKET_ACCESS: Dict[str, FrozenSet[Access]] = {
+    ENV_INPUT: frozenset({Access.SUBSCRIBE}),
+    ENV_OUTPUT: frozenset({Access.EMIT}),
+    ENV_STATE: frozenset({Access.SUBSCRIBE}),
+    KERNEL_TELEMETRY: frozenset({Access.SUBSCRIBE}),
+    KERNEL_RESOURCES: frozenset({Access.SUBSCRIBE}),
+    KERNEL_TIMING: frozenset({Access.SUBSCRIBE}),
+    KERNEL_WORKBENCH: frozenset({Access.EMIT}),
+}
+
 
 @dataclass(frozen=True)
 class Socket:
@@ -62,12 +79,10 @@ class Socket:
 
 @dataclass
 class SocketSpace:
-    """Registry of sockets and the capabilities each module holds."""
+    """Registry of sockets and directional external capabilities."""
 
     sockets: Dict[Tuple[int, str], Socket] = field(default_factory=dict)
-    # module_id -> set of external socket names it may use
-    capabilities: Dict[int, Set[str]] = field(default_factory=dict)
-    # external name -> modules allowed to receive kernel-originated signals
+    emit_caps: Dict[int, Set[str]] = field(default_factory=dict)
     subscribers: Dict[str, Set[int]] = field(default_factory=dict)
 
     def register(self, socket: Socket) -> None:
@@ -75,14 +90,28 @@ class SocketSpace:
             raise ValueError("module sockets must have an owner")
         self.sockets[(socket.owner_module, socket.name)] = socket
 
-    def grant(self, module_id: int, external_name: str) -> None:
+    def grant(
+        self,
+        module_id: int,
+        external_name: str,
+        access: Optional[Access] = None,
+    ) -> None:
         if external_name not in EXTERNAL_SOCKETS:
             raise ValueError(f"unknown external socket {external_name!r}")
-        self.capabilities.setdefault(module_id, set()).add(external_name)
-        self.subscribers.setdefault(external_name, set()).add(module_id)
+        legal = SOCKET_ACCESS[external_name]
+        wanted = legal if access is None else frozenset({access})
+        illegal = wanted - legal
+        if illegal:
+            raise PermissionDenied(
+                f"{external_name} does not permit {sorted(a.value for a in illegal)}"
+            )
+        if Access.EMIT in wanted:
+            self.emit_caps.setdefault(module_id, set()).add(external_name)
+        if Access.SUBSCRIBE in wanted:
+            self.subscribers.setdefault(external_name, set()).add(module_id)
 
     def revoke(self, module_id: int, external_name: str) -> None:
-        caps = self.capabilities.get(module_id)
+        caps = self.emit_caps.get(module_id)
         if caps:
             caps.discard(external_name)
         subs = self.subscribers.get(external_name)
@@ -90,18 +119,25 @@ class SocketSpace:
             subs.discard(module_id)
 
     def drop_module(self, module_id: int) -> None:
-        self.capabilities.pop(module_id, None)
-        for name, subs in self.subscribers.items():
+        self.emit_caps.pop(module_id, None)
+        for subs in self.subscribers.values():
             subs.discard(module_id)
         stale = [key for key in self.sockets if key[0] == module_id]
         for key in stale:
             del self.sockets[key]
 
     def can_emit_external(self, module_id: int, external_name: str) -> bool:
-        return external_name in self.capabilities.get(module_id, set())
+        return external_name in self.emit_caps.get(module_id, set())
 
     def can_receive_external(self, module_id: int, external_name: str) -> bool:
         return module_id in self.subscribers.get(external_name, set())
 
     def has_socket(self, module_id: int, name: str) -> bool:
         return (module_id, name) in self.sockets
+
+    def granted_names(self, module_id: int) -> Set[str]:
+        names = set(self.emit_caps.get(module_id, set()))
+        for socket_name, subs in self.subscribers.items():
+            if module_id in subs:
+                names.add(socket_name)
+        return names
