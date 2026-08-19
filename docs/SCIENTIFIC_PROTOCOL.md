@@ -18,7 +18,7 @@ Enable one mechanism at a time. Otherwise a behavior change cannot be attributed
 | 1 | local next-activation prediction (`lr_pred` only) | Does local prediction reduce \( \|P-X\|^2 \) without a global reward, and does it transfer? |
 | 2 | prediction-informed routing on Output | Can learned predictions improve allocation of computation? |
 | 3 | learnable per-point retention \(r\) | Can the organism learn what should persist, and for how long? |
-| 4 | `CREATE CONNECT CLONE RETIRE` | Can the organism improve by editing its graph? |
+| 4 | Workbench self-construction (not enabled yet) | Can the organism improve by editing its graph? |
 | 5 | crystallization | Can a successful computation become a reusable module? |
 | 6 | programs over traces | Can cognition learn abstractions over cognition? |
 | 7 | mixed module kinds | Do routing and experience assign roles? |
@@ -63,7 +63,12 @@ Developmental-1 (periodic env) is frozen: L vs F Δ = −0.245, 0/10.
 Developmental-2 is delayed-copy \(A_t=u_t, B_t=u_{t-1}, C_t=u_{t-4},
 D_t=u_{t-16}\) with the retention gradient using \(W_{\mathrm{pred},t-1}\).
 `lr_r` stays `0.01`. Online L vs F mean Δ = −0.161, **2/10**; external
-0/10; T2 0/10. See `docs/PHASE3_RESULTS.md`.
+0/10; T2 0/10. See `docs/PHASE3_RESULTS.md`. **Phase 3 is NEGATIVE,
+scientifically valid:** this one-step retention-credit rule does not
+learn useful long-timescale persistence. Do not tune `lr_r`.
+
+Phase 4 is not started. Harden the Workbench (`docs/WORKBENCH.md`)
+before enabling `CREATE CONNECT CLONE RETIRE`.
 
 ## External measurements (not kernel rewards)
 

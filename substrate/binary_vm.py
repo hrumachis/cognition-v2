@@ -89,28 +89,75 @@ def encode_program(instructions: Sequence[Instruction]) -> bytes:
     return b"".join(inst.encode() for inst in instructions)
 
 
-def decode_program(blob: bytes) -> List[Instruction]:
+MAX_ARGS = 32
+
+
+def decode_program(blob: bytes, *, strict: bool = False) -> List[Instruction]:
+    """Decode a Workbench/program blob.
+
+    strict=True raises on truncated or unknown bytes (tests, known-good
+    programs). strict=False stops at the first undecodable boundary so
+    arbitrary neural-quantized blobs cannot crash the kernel.
+    """
     instructions: List[Instruction] = []
     i = 0
     n = len(blob)
     while i < n:
         if i + 2 > n:
-            raise ValueError("truncated instruction header")
-        op = Opcode(blob[i])
+            if strict:
+                raise ValueError("truncated instruction header")
+            break
+        try:
+            op = Opcode(blob[i])
+        except ValueError:
+            if strict:
+                raise ValueError(f"unknown opcode {blob[i]:#04x}") from None
+            break
         argc = blob[i + 1]
+        if argc > MAX_ARGS:
+            if strict:
+                raise ValueError(f"argc {argc} exceeds {MAX_ARGS}")
+            break
         i += 2
         args: List[int] = []
+        truncated = False
         for _ in range(argc):
             if i + 4 > n:
-                raise ValueError("truncated operand")
+                truncated = True
+                break
             raw = int.from_bytes(blob[i : i + 4], "little", signed=False)
             # interpret as signed int32
             if raw >= 0x80000000:
                 raw -= 0x100000000
             args.append(raw)
             i += 4
+        if truncated:
+            if strict:
+                raise ValueError("truncated operand")
+            break
         instructions.append(Instruction(op, tuple(args)))
     return instructions
+
+
+def payload_to_blob(payload) -> bytes:
+    """Map a module payload to Workbench bytes.
+
+    Neural interface values live in [-1, 1]; those are affine-mapped to
+    uint8. Payloads that are already nearly-integral in [0, 255] (program
+    memory) pass through as raw bytes.
+    """
+    import torch
+
+    flat = payload.detach().flatten().to("cpu", torch.float32)
+    if flat.numel() == 0:
+        return b""
+    integral = (flat - flat.round()).abs().max().item() < 1e-3
+    in_byte = bool((flat >= -0.5).all() and (flat <= 255.5).all())
+    if integral and in_byte:
+        return bytes(int(v) & 0xFF for v in flat.round().tolist())
+    x = torch.clamp(flat, -1.0, 1.0)
+    u = torch.round((x + 1.0) * 127.5).to(torch.int64).clamp(0, 255)
+    return bytes(int(v) for v in u.tolist())
 
 
 def encode_weight(weight: float) -> int:

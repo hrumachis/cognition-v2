@@ -55,7 +55,9 @@ python main.py run experiments/v2-004-L.yaml
 python main.py compare-phase3
 ```
 
-Results: `docs/PHASE3_RESULTS.md`.
+Results: `docs/PHASE3_RESULTS.md`. Phase 3 is a valid negative (one-step
+retention credit). Phase 4 is not started; Workbench hardening is
+`docs/WORKBENCH.md`.
 
 ## Phase 0 must pass first
 

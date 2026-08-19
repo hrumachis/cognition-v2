@@ -1,0 +1,162 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import torch
+
+from kernel.errors import PermissionDenied
+from kernel.sockets import KERNEL_WORKBENCH
+from organism import Organism
+from organism.config import FeatureFlags, tiny_config
+from storage.hashing import complete_state_hash
+from substrate.binary_vm import (
+    FIELD_MIDDLE,
+    TYPE_SPHERE,
+    Instruction,
+    Opcode,
+    decode_program,
+    encode_program,
+    encode_weight,
+    payload_to_blob,
+)
+from substrate.module import ActivationContext
+from substrate.program_module import ProgramModule
+
+
+def _wb_org(**flag_kw) -> Organism:
+    return Organism(tiny_config(0, flags=FeatureFlags(**flag_kw)))
+
+
+def test_malformed_blob_does_not_raise():
+    org = _wb_org(workbench_create=True)
+    results = org.kernel.workbench.execute_blob(b"\xff\x01\x00")
+    assert results
+    assert results[0].ok is False
+    truncated = org.kernel.workbench.execute_blob(b"\x01")
+    assert truncated[0].ok is False
+    empty = org.kernel.workbench.execute_blob(b"")
+    assert empty[0].ok is False
+    assert decode_program(b"\x00\x02\xff", strict=False) == []
+
+
+def test_neural_payload_roundtrips_to_workbench_bytes():
+    blob = encode_program([Instruction(Opcode.INSPECT, (3,))])
+    neural = torch.tensor([(b / 127.5) - 1.0 for b in blob], dtype=torch.float32)
+    assert payload_to_blob(neural) == blob
+    recovered = decode_program(payload_to_blob(neural))
+    assert recovered[0].opcode is Opcode.INSPECT
+    assert recovered[0].args == (3,)
+
+
+def test_workbench_socket_routes_when_clone_enabled():
+    org = _wb_org(workbench_clone=True)
+    dests = org.kernel._external_destinations(org.output_module)
+    assert any(sock == KERNEL_WORKBENCH for _, sock in dests)
+    off = Organism(tiny_config(1))
+    dests_off = off.kernel._external_destinations(off.output_module)
+    assert not any(sock == KERNEL_WORKBENCH for _, sock in dests_off)
+
+
+def test_duplicate_edges_are_rejected():
+    org = _wb_org(workbench_create=True, workbench_connect=True)
+    a = org.kernel.submit_workbench(Instruction(Opcode.CREATE, (TYPE_SPHERE, 8, FIELD_MIDDLE)))
+    b = org.kernel.submit_workbench(Instruction(Opcode.CREATE, (TYPE_SPHERE, 8, FIELD_MIDDLE)))
+    first = org.kernel.submit_workbench(
+        Instruction(Opcode.CONNECT, (a.created_id, b.created_id, encode_weight(0.2)))
+    )
+    assert first.ok, first.detail
+    second = org.kernel.submit_workbench(
+        Instruction(Opcode.CONNECT, (a.created_id, b.created_id, encode_weight(0.4)))
+    )
+    assert second.ok is False
+    assert "duplicate" in second.detail.lower()
+    src = org.kernel.registry.get(a.created_id)
+    dst = org.kernel.registry.get(b.created_id)
+    try:
+        org.kernel.connect(src, dst, weight=0.1, initial=False)
+        raise AssertionError("kernel.connect should refuse a duplicate")
+    except PermissionDenied:
+        pass
+
+
+def test_program_control_state_survives_checkpoint(tmp_path: Path):
+    program = encode_program(
+        [
+            Instruction(Opcode.DELAY, (2,)),
+            Instruction(Opcode.HALT, ()),
+        ]
+    )
+    flags = FeatureFlags(workbench_compose=True)
+    live = Organism(tiny_config(4, flags=flags))
+    mod = live.kernel.spawn_module(
+        kind="program",
+        n_points=4,
+        field=live.output_module.field,
+        origin=live.output_module.origin,
+        name="Prog-delay",
+        program=program,
+    )
+    incoming = []
+    ctx = ActivationContext(tick=0, dt=1, allowed_destinations=())
+    mod.activate(incoming, ctx)
+    assert mod.delay_remaining == 2
+    assert mod.pc == 1
+    ckpt = tmp_path / "prog.pt"
+    live.checkpoint(ckpt)
+    restored = Organism(tiny_config(4, flags=flags))
+    restored.restore(ckpt)
+    other = restored.kernel.registry.require("Prog-delay")
+    assert other.delay_remaining == 2
+    assert other.pc == 1
+    assert other.call_stack == []
+    assert complete_state_hash(live.kernel) == complete_state_hash(restored.kernel)
+    other.activate(incoming, ctx)
+    assert other.delay_remaining == 1
+
+
+def test_compose_wrapper_emits_to_first_member():
+    org = _wb_org(
+        workbench_create=True,
+        workbench_connect=True,
+        workbench_compose=True,
+    )
+    a = org.kernel.submit_workbench(Instruction(Opcode.CREATE, (TYPE_SPHERE, 8, FIELD_MIDDLE)))
+    b = org.kernel.submit_workbench(Instruction(Opcode.CREATE, (TYPE_SPHERE, 8, FIELD_MIDDLE)))
+    composed = org.kernel.submit_workbench(Instruction(Opcode.COMPOSE, (a.created_id, b.created_id)))
+    assert composed.ok, composed.detail
+    wrapper = org.kernel.registry.get(composed.created_id)
+    assert wrapper.instructions
+    assert wrapper.instructions[0].opcode is Opcode.EMIT
+    first = org.kernel.registry.get(a.created_id)
+    ctx = ActivationContext(tick=0, dt=1, allowed_destinations=((first.id, "interface"),))
+    payload = torch.ones(8) * 0.5
+    from kernel.signal import Signal
+
+    reqs = wrapper.activate(
+        [
+            Signal(
+                id=1,
+                source_module=0,
+                source_socket="interface",
+                destination_module=wrapper.id,
+                destination_socket="interface",
+                payload=payload,
+                timestamp=0,
+                causal_activation_id=None,
+            )
+        ],
+        ctx,
+    )
+    assert reqs
+    assert reqs[0].destination_module == first.id
+    assert float(reqs[0].payload.abs().max()) > 0
+
+
+def test_strict_decode_still_roundtrips():
+    program = [
+        Instruction(Opcode.CREATE, (0, 200, 1)),
+        Instruction(Opcode.HALT, ()),
+    ]
+    blob = encode_program(program)
+    back = decode_program(blob, strict=True)
+    assert [i.opcode for i in back] == [i.opcode for i in program]

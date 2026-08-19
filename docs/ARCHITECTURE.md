@@ -92,7 +92,7 @@ must be an integer. Direction, per-line signed weights \(w_i \in [-1,1]\), and f
 
 ## Workbench
 
-Immutable. The organism may submit a small binary program (`CREATE CONNECT DISCONNECT CLONE RESIZE COMPOSE RETIRE FREEZE UNFREEZE INSPECT`). Each op is permission-checked and phase-flagged. Program modules execute a second, computational ISA (`READ WRITE ADD … EMIT CALL RETURN`).
+Immutable. The organism may submit a small binary program (`CREATE CONNECT DISCONNECT CLONE RESIZE COMPOSE RETIRE FREEZE UNFREEZE INSPECT`). Each op is permission-checked and phase-flagged. Neural payloads are affine-mapped to bytes; malformed blobs stop at the first undecodable boundary. Duplicate `(source, dest, sockets)` edges are refused. Program modules checkpoint `pc`, call stack, and delay. `COMPOSE` installs an emitting pipeline wrapper. See `docs/WORKBENCH.md`. Program modules execute a second, computational ISA (`READ WRITE ADD … EMIT CALL RETURN`).
 
 ## Plasticity
 

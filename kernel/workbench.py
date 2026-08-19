@@ -18,8 +18,10 @@ from substrate.binary_vm import (
     TYPE_PROGRAM,
     TYPE_SPHERE,
     Instruction,
+    Opcode,
     decode_program,
     decode_weight,
+    encode_program,
 )
 from substrate.connections import clip_weight, harmonic_ratio
 
@@ -42,7 +44,13 @@ class Workbench:
         self._kernel = kernel
 
     def execute_blob(self, blob: bytes, requester_id: Optional[int] = None) -> List[WorkbenchResult]:
-        return [self.execute(inst, requester_id=requester_id) for inst in decode_program(blob)]
+        try:
+            instructions = decode_program(blob, strict=False)
+        except Exception as exc:  # noqa: BLE001
+            return [WorkbenchResult("DECODE", False, f"malformed program: {exc}")]
+        if not instructions:
+            return [WorkbenchResult("DECODE", False, "empty or malformed program")]
+        return [self.execute(inst, requester_id=requester_id) for inst in instructions]
 
     def execute(self, inst: Instruction, requester_id: Optional[int] = None) -> WorkbenchResult:
         k = self._kernel
@@ -174,18 +182,23 @@ class Workbench:
         if len(members) < 2:
             raise PermissionDenied("COMPOSE requires at least two members")
         self._kernel.permissions.check_compose(members)
-        # A composed module is a program that forwards its input to each
-        # member in order by emitting to the first member. Topology edges
-        # member[i] -> member[i+1] are added when harmonic-legal.
         n_points = members[0].n_points
+        # Pipeline: incoming activation copies into memory, then EMIT to the
+        # first member. Remaining members are chained when Topology A allows.
+        program = encode_program(
+            [
+                Instruction(Opcode.EMIT, (0, 0, n_points)),
+                Instruction(Opcode.HALT, ()),
+            ]
+        )
         wrapper = self._kernel.spawn_module(
             kind="program",
             n_points=n_points,
             field=Field.PROGRAM,
             origin=Origin.SELF_CREATED,
             name=f"Compose-{'-'.join(m.name for m in members)}",
+            program=program,
         )
-        # Wire wrapper -> first, then a chain if Topology A allows.
         self._kernel.connect(wrapper, members[0], weight=0.5, frozen=False, initial=False)
         for a, b in zip(members, members[1:]):
             try:

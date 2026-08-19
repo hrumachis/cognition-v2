@@ -114,7 +114,9 @@ class Kernel:
             name = f"{prefix}-{mid}"
         plasticity = self.config.resolved_plasticity()
         if kind == "program":
-            if origin is Origin.SELF_CREATED and not self.flags.program_modules:
+            if origin is Origin.SELF_CREATED and not (
+                self.flags.program_modules or self.flags.workbench_compose
+            ):
                 raise FeatureDisabled("program modules are disabled for this phase")
             module: Module = ProgramModule(
                 mid,
@@ -171,6 +173,16 @@ class Kernel:
         dest_socket: str = "interface",
     ) -> Connection:
         self.permissions.check_connect(source, dest, initial=initial)
+        for conn in self._edges.get(source.id, []):
+            if (
+                conn.dest_id == dest.id
+                and conn.source_socket == source_socket
+                and conn.dest_socket == dest_socket
+            ):
+                raise PermissionDenied(
+                    f"duplicate edge {source.name}->{dest.name} "
+                    f"({source_socket}->{dest_socket})"
+                )
         ratio = harmonic_ratio(source.n_points, dest.n_points)
         weights = line_weights(
             source.n_points,
@@ -551,11 +563,10 @@ class Kernel:
                 causal_activation_id=sig.causal_activation_id,
             )
         for sig in workbench_requests:
-            if self.flags.workbench_create or self.flags.workbench_connect:
-                from substrate.binary_vm import decode_program
+            if self.flags.workbench_active:
+                from substrate.binary_vm import payload_to_blob
 
-                raw = sig.payload.detach().cpu().to(torch.int64).tolist()
-                blob = bytes(int(x) & 0xFF for x in raw if 0 <= int(x) <= 255)
+                blob = payload_to_blob(sig.payload)
                 if blob:
                     self.workbench.execute_blob(blob, requester_id=sig.source_module)
 
@@ -606,7 +617,7 @@ class Kernel:
         if self.sockets.can_emit_external(module.id, ENV_OUTPUT):
             dests.append((KERNEL_MODULE_ID, ENV_OUTPUT))
         if self.sockets.can_emit_external(module.id, KERNEL_WORKBENCH) and (
-            self.flags.workbench_create or self.flags.workbench_connect
+            self.flags.workbench_active
         ):
             dests.append((KERNEL_MODULE_ID, KERNEL_WORKBENCH))
         return tuple(dests)

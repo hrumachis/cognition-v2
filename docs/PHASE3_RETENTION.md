@@ -69,7 +69,16 @@ pytest tests/test_phase3_retention.py
 
 ## Results
 
-See `docs/PHASE3_RESULTS.md`. Developmental-1 (periodic) is frozen: L
-worse 10/10. Developmental-2 (delayed-copy, correct \(W_{\mathrm{pred}}\)
-order, `lr_r=0.01`): L worse 8/10 internal (mean Δ −0.161), 0/10
-external. Output still polarizes sticky. Do not tune `lr_r`.
+See `docs/PHASE3_RESULTS.md`. **Phase 3 is NEGATIVE, scientifically
+valid.** Developmental-1 (periodic) is frozen: L worse 10/10.
+Developmental-2 (delayed-copy): L worse 8/10 internal (mean Δ −0.161),
+0/10 external. The one-step local credit has no eligibility chain to a
+16-step dependency, so the easy tendency is “prediction hard → retain
+more → Output sticky.” Do not tune `lr_r`. An eligibility trace
+
+\[
+E_t = \gamma E_{t-1} + \partial H_t/\partial r,\quad
+\Delta r \propto -(\partial L_t/\partial H_t)\odot E_t
+\]
+
+is a later hypothesis, not a Phase-3 hyperparameter.

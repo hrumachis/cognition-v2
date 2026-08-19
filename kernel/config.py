@@ -24,6 +24,20 @@ class FeatureFlags:
     program_modules: bool = False
     evolvable_plasticity: bool = False
 
+    @property
+    def workbench_active(self) -> bool:
+        """Any structural Workbench flag. INSPECT is always implemented."""
+        return any(
+            (
+                self.workbench_create,
+                self.workbench_connect,
+                self.workbench_clone,
+                self.workbench_retire,
+                self.workbench_resize,
+                self.workbench_compose,
+            )
+        )
+
 
 @dataclass
 class OrganismConfig:

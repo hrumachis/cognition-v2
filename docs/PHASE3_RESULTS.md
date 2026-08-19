@@ -98,6 +98,11 @@ persists in parameters.
    credit (route-specific future, uncertainty, gating Input→middle) is
    a new hypothesis, not a Phase-3 hyperparameter.
 
-Phase 2 remains frozen. Phase 3's mechanism is in; the claim
-“learnable persistence helps when the future depends on retained past”
-is **not confirmed** on this family.
+Phase 2 remains frozen. **Phase 3 is NEGATIVE, scientifically valid.**
+Not “memory cannot emerge.” Narrower: this one-step local
+retention-credit rule does not learn useful long-timescale persistence.
+Do not tune `lr_r`. Delayed local credit (eligibility traces) is a
+future hypothesis, not this phase.
+
+Phase 4 is not started. Workbench self-construction stays disabled until
+the Workbench path is hardened (`docs/WORKBENCH.md`).

@@ -44,7 +44,7 @@ class ProgramModule(Module):
             dtype=dtype,
         )
         self.program = bytes(program)
-        self.instructions: List[Instruction] = decode_program(self.program)
+        self.instructions: List[Instruction] = decode_program(self.program, strict=False)
         self.max_steps = max_steps
         mem_n = memory_size or max(n_points, 16)
         self.memory = torch.zeros(mem_n, device=device, dtype=dtype)
@@ -55,9 +55,18 @@ class ProgramModule(Module):
 
     def load_program(self, program: bytes) -> None:
         self.program = bytes(program)
-        self.instructions = decode_program(self.program)
+        self.instructions = decode_program(self.program, strict=False)
         self.pc = 0
         self.call_stack.clear()
+        self.delay_remaining = 0
+
+    def reset_state(self) -> None:
+        super().reset_state()
+        self.memory.zero_()
+        self.registers.zero_()
+        self.pc = 0
+        self.call_stack.clear()
+        self.delay_remaining = 0
 
     def activate(
         self, incoming: Sequence[Signal], ctx: ActivationContext
@@ -159,10 +168,37 @@ class ProgramModule(Module):
         return emitted
 
     def parameters(self) -> Dict[str, torch.Tensor]:
-        return {}
+        blob = list(self.program)
+        return {
+            "_program_u8": torch.tensor(blob, dtype=torch.int64)
+            if blob
+            else torch.zeros(0, dtype=torch.int64)
+        }
 
     def state_tensors(self) -> Dict[str, torch.Tensor]:
         tensors = super().state_tensors()
         tensors["memory"] = self.memory
         tensors["registers"] = self.registers
+        tensors["_pc"] = torch.tensor([self.pc], dtype=torch.int64)
+        tensors["_delay_remaining"] = torch.tensor([self.delay_remaining], dtype=torch.int64)
+        tensors["_call_stack"] = torch.tensor(self.call_stack, dtype=torch.int64)
         return tensors
+
+    def load_tensors(self, tensors: Dict[str, torch.Tensor]) -> None:
+        packed = dict(tensors)
+        prog = packed.pop("_program_u8", None)
+        pc = packed.pop("_pc", None)
+        delay = packed.pop("_delay_remaining", None)
+        stack = packed.pop("_call_stack", None)
+        super().load_tensors(packed)
+        if prog is not None and prog.numel() > 0:
+            self.program = bytes(int(x) & 0xFF for x in prog.detach().cpu().flatten().tolist())
+            self.instructions = decode_program(self.program, strict=False)
+        if pc is not None:
+            self.pc = int(pc.detach().cpu().reshape(-1)[0].item())
+        if delay is not None:
+            self.delay_remaining = int(delay.detach().cpu().reshape(-1)[0].item())
+        if stack is not None and stack.numel() > 0:
+            self.call_stack = [int(x) for x in stack.detach().cpu().flatten().tolist()]
+        elif stack is not None:
+            self.call_stack = []

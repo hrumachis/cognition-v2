@@ -20,6 +20,9 @@ The organism can modify:
 - self-created programs
 - later: plasticity programs
 
+Duplicate `(source, dest, source_socket, dest_socket)` edges are refused.
+Malformed Workbench blobs must not raise into the scheduler.
+
 ## Protected seed
 
 Protected seed spheres:
