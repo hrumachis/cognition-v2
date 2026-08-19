@@ -26,10 +26,10 @@ import torch.nn.functional as F
 class PlasticityConfig:
     enabled: bool = False
     lr_pred: float = 1.0e-3
-    lr_recon: float = 5.0e-4
-    lr_hebb: float = 1.0e-4
+    lr_recon: float = 0.0
+    lr_hebb: float = 0.0
     hebb_decay: float = 1.0e-4
-    homeostatic_rate: float = 1.0e-4
+    homeostatic_rate: float = 0.0
     homeostatic_target: float = 0.3
     max_delta: float = 1.0e-2
 
@@ -59,7 +59,8 @@ class LocalPlasticity:
         # Next-activation prediction. Uses the stored P_{t-1} and H_{t-1},
         # scored against this activation's X_t. No invented target.
         if (
-            prediction_due is not None
+            cfg.lr_pred > 0
+            and prediction_due is not None
             and prediction_state_due is not None
             and actual is not None
         ):
@@ -68,23 +69,19 @@ class LocalPlasticity:
                 grad = torch.outer(err, prediction_state_due)
                 W_pred -= cfg.lr_pred * _clip(grad, cfg.max_delta)
 
-        # Reconstruct current input from the pre-update state.
-        if x_in is not None and x_in.numel() == W_x.shape[1]:
+        if cfg.lr_recon > 0 and x_in is not None and x_in.numel() == W_x.shape[1]:
             recon = W_x @ H_pre
             rerr = recon - x_in
             W_x -= cfg.lr_recon * _clip(torch.outer(rerr, H_pre), cfg.max_delta)
 
-        # --- Hebbian / covariance on recurrent weights ---
-        hebb = torch.outer(H_post, H_pre)
-        W_h += cfg.lr_hebb * _clip(hebb - cfg.hebb_decay * W_h, cfg.max_delta)
+        if cfg.lr_hebb > 0:
+            hebb = torch.outer(H_post, H_pre)
+            W_h += cfg.lr_hebb * _clip(hebb - cfg.hebb_decay * W_h, cfg.max_delta)
 
-        # --- homeostatic gain: keep mean |H| near target ---
-        activity = H_post.abs().mean()
-        scale = 1.0 + cfg.homeostatic_rate * (cfg.homeostatic_target - activity)
-        W_h.mul_(float(scale.clamp(0.99, 1.01)))
-
-        # small bias drift toward zero activity offset
-        b.add_(-1.0e-5 * b)
+        if cfg.homeostatic_rate > 0:
+            activity = H_post.abs().mean()
+            scale = 1.0 + cfg.homeostatic_rate * (cfg.homeostatic_target - activity)
+            W_h.mul_(float(scale.clamp(0.99, 1.01)))
 
 
 def _clip(grad: torch.Tensor, max_delta: float) -> torch.Tensor:

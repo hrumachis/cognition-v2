@@ -79,6 +79,7 @@ class NeuralSphere(Module):
         self._open_prediction_state: torch.Tensor | None = None
         self._prediction_due: torch.Tensor | None = None
         self._prediction_state_due: torch.Tensor | None = None
+        self._last_prediction_mse: float | None = None
 
     def accumulate_input(self, projected: torch.Tensor) -> None:
         if projected.numel() != self.n_points:
@@ -128,9 +129,13 @@ class NeuralSphere(Module):
         self.H = self.dynamics(x)
         self._pending_x = None
         self._activation_count += 1
-        # P_t from post-update H, with W_pred as it stands *before* the delayed update.
-        self._open_prediction = (self.W_pred @ self.H).detach().clone()
-        self._open_prediction_state = self.H.detach().clone()
+        # Measurement only: L = ||P_{t-1} - X_t||^2. Not a reward. P_t is
+        # formed after apply_plasticity updates W_pred.
+        self._last_prediction_mse = None
+        if self._prediction_due is not None:
+            due = self._prediction_due
+            n = min(due.numel(), x.numel())
+            self._last_prediction_mse = float(torch.mean((due[:n] - x[:n]) ** 2).item())
 
         external = any(
             socket.startswith("env.") or socket.startswith("kernel.")
@@ -157,38 +162,41 @@ class NeuralSphere(Module):
 
     def apply_plasticity(self, ctx: PlasticityContext) -> None:
         del ctx
-        if self.frozen or not self._plasticity.config.enabled:
-            return
-        actual = self._last_input
-        if actual is not None and actual.numel() != self.n_points:
-            padded = torch.zeros(self.n_points, device=self.device, dtype=self.dtype)
-            n = min(actual.numel(), self.n_points)
-            padded[:n] = actual[:n]
-            actual = padded
-        due_p = self._prediction_due
-        due_h = self._prediction_state_due
-        if due_p is not None and due_p.numel() != self.n_points:
-            padded = torch.zeros(self.n_points, device=self.device, dtype=self.dtype)
-            n = min(due_p.numel(), self.n_points)
-            padded[:n] = due_p[:n]
-            due_p = padded
-        if due_h is not None and due_h.numel() != self.n_points:
-            padded = torch.zeros(self.n_points, device=self.device, dtype=self.dtype)
-            n = min(due_h.numel(), self.n_points)
-            padded[:n] = due_h[:n]
-            due_h = padded
-        self._plasticity.update(
-            W_h=self.W_h,
-            W_x=self.W_x,
-            W_pred=self.W_pred,
-            b=self.b,
-            H_pre=self._last_H,
-            H_post=self.H,
-            x_in=self._last_input,
-            prediction_due=due_p,
-            prediction_state_due=due_h,
-            actual=actual,
-        )
+        if not self.frozen and self._plasticity.config.enabled:
+            actual = self._last_input
+            if actual is not None and actual.numel() != self.n_points:
+                padded = torch.zeros(self.n_points, device=self.device, dtype=self.dtype)
+                n = min(actual.numel(), self.n_points)
+                padded[:n] = actual[:n]
+                actual = padded
+            due_p = self._prediction_due
+            due_h = self._prediction_state_due
+            if due_p is not None and due_p.numel() != self.n_points:
+                padded = torch.zeros(self.n_points, device=self.device, dtype=self.dtype)
+                n = min(due_p.numel(), self.n_points)
+                padded[:n] = due_p[:n]
+                due_p = padded
+            if due_h is not None and due_h.numel() != self.n_points:
+                padded = torch.zeros(self.n_points, device=self.device, dtype=self.dtype)
+                n = min(due_h.numel(), self.n_points)
+                padded[:n] = due_h[:n]
+                due_h = padded
+            self._plasticity.update(
+                W_h=self.W_h,
+                W_x=self.W_x,
+                W_pred=self.W_pred,
+                b=self.b,
+                H_pre=self._last_H,
+                H_post=self.H,
+                x_in=self._last_input,
+                prediction_due=due_p,
+                prediction_state_due=due_h,
+                actual=actual,
+            )
+        # Form P_t after any W_pred update so the stored prediction uses
+        # the current predictor, not a one-step-stale copy.
+        self._open_prediction = (self.W_pred @ self.H).detach().clone()
+        self._open_prediction_state = self.H.detach().clone()
         self._prediction_due = None
         self._prediction_state_due = None
 
@@ -199,6 +207,7 @@ class NeuralSphere(Module):
         self._prediction_due = None
         self._prediction_state_due = None
         self._pending_x = None
+        self._last_prediction_mse = None
 
     def parameters(self) -> Dict[str, torch.Tensor]:
         return {

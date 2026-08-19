@@ -91,6 +91,9 @@ def test_second_activation_scores_stored_p0_against_x1():
     _drive(sphere, x1)
     expected = _expected_wpred(w0, p0, h0, x1, cfg)
     assert torch.allclose(sphere.W_pred, expected, atol=1e-6)
+    # P_1 is formed *after* the W_pred update.
+    assert torch.allclose(sphere._open_prediction, sphere.W_pred @ sphere.H, atol=1e-6)
+    assert not torch.allclose(sphere._open_prediction, w0 @ sphere.H, atol=1e-6)
 
     wrong_x0 = _expected_wpred(w0, p0, h0, x0, cfg)
     wrong_h1 = _expected_wpred(w0, p0, sphere.H, x1, cfg)
@@ -99,6 +102,18 @@ def test_second_activation_scores_stored_p0_against_x1():
     assert not torch.allclose(sphere.W_pred, wrong_x0, atol=1e-6)
     assert not torch.allclose(sphere.W_pred, wrong_h1, atol=1e-6)
     assert not torch.allclose(sphere.W_pred, wrong_p1, atol=1e-6)
+
+
+def test_scored_error_is_p0_minus_x1_not_a_reward():
+    sphere = _sphere()
+    x0 = torch.tensor([1.0, 0.0, -0.5, 0.25])
+    x1 = torch.tensor([0.0, 1.0, 0.5, -0.25])
+    _drive(sphere, x0)
+    p0 = sphere._open_prediction.detach().clone()
+    _drive(sphere, x1)
+    expected = float(torch.mean((p0 - x1) ** 2).item())
+    assert sphere._last_prediction_mse is not None
+    assert abs(sphere._last_prediction_mse - expected) < 1e-6
 
 
 def test_open_prediction_checkpoint_matches_continuous_second_activation():
@@ -173,6 +188,21 @@ def _plastic_rollout(seed: int):
 
 def test_plasticity_twins_match():
     assert _plastic_rollout(11) == _plastic_rollout(11)
+
+
+def test_protocol_yaml_sets_prediction_only_rates():
+    from main import _plasticity_from_protocol
+
+    spec = {
+        "features": {"plasticity": True},
+        "plasticity": {"lr_pred": 0.001, "lr_recon": 0, "lr_hebb": 0, "homeostatic_rate": 0},
+    }
+    cfg = _plasticity_from_protocol(spec, True)
+    assert cfg.enabled is True
+    assert cfg.lr_pred == 0.001
+    assert cfg.lr_recon == 0.0
+    assert cfg.lr_hebb == 0.0
+    assert cfg.homeostatic_rate == 0.0
 
 
 def test_frozen_and_plastic_organisms_diverge():

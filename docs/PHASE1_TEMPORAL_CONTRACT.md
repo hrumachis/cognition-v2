@@ -44,24 +44,18 @@ Per module, one open prediction at a time.
 ### Activation \(t\)
 
 1. Receive projected input \(X_t\).
-2. If a stored prediction \(P_{t-1}\) exists, apply the predictive update
-   against **this** \(X_t\):
-
-   \[
-   e_t = P_{t-1} - X_t
-   \]
-
-   Then clear the stored prediction. No fallback to “use \(X_t\) as if it
-   were \(X_{t+1}\)”.
+2. Retrieve stored \(P_{t-1}, H_{t-1}\) if any. Record
+   \(L_t=\|P_{t-1}-X_t\|^2\) as a diagnostic (not a reward).
 3. Update recurrent state to \(H_t\).
-4. Form the new prediction from the **post-update** state:
+4. If a stored prediction exists, update \(W_{\mathrm{pred}}\) from
+   \(e_t = P_{t-1}-X_t\). No fallback target.
+5. Then form the new prediction with the **updated** predictor:
 
    \[
-   P_t = f(H_t) = W_{\mathrm{pred}} H_t
+   P_t = W_{\mathrm{pred}} H_t
    \]
 
-   Store \((P_t, H_t)\) as the open prediction context. Do not score \(P_t\)
-   on this activation.
+   Store \((P_t, H_t)\). Do not score \(P_t\) on this activation.
 
 ### Activation \(t+1\)
 

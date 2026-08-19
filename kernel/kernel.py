@@ -467,16 +467,25 @@ class Kernel:
                 n_in=len(incoming),
                 state_hash=tensor_hex(module.H),
             )
-            if self.flags.plasticity:
-                module.apply_plasticity(
-                    PlasticityContext(
-                        tick=tick,
-                        dt=1,
-                        last_input=getattr(module, "_last_input", None),
-                        last_output=module.H,
-                        actual_next=None,
-                    )
+            pred_mse = getattr(module, "_last_prediction_mse", None)
+            if pred_mse is not None:
+                self.traces.record(
+                    tick,
+                    "prediction_error",
+                    module=module.name,
+                    id=module.id,
+                    mse=float(pred_mse),
                 )
+            module.apply_plasticity(
+                PlasticityContext(
+                    tick=tick,
+                    dt=1,
+                    last_input=getattr(module, "_last_input", None),
+                    last_output=module.H,
+                    actual_next=None,
+                )
+            )
+            if self.flags.plasticity:
                 self.traces.record(tick, "weights", module=module.name)
             self._dispatch_requests(
                 module, requests, tick, causal_activation_id=activation.activation_id

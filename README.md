@@ -29,7 +29,7 @@ python main.py run experiments/v2-002.yaml
 python main.py run experiments/protocols/v2-002-frozen.yaml
 ```
 
-The frozen protocol is the P0 control on the same stream. See `docs/PHASE1_TEMPORAL_CONTRACT.md`.
+The frozen protocol is the same path with `lr_pred: 0`. Reports include internal next-activation prediction MSE and external output-vs-pattern MSE. See `docs/PHASE1_TEMPORAL_CONTRACT.md`.
 
 ## Phase 0 must pass first
 

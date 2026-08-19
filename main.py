@@ -67,7 +67,21 @@ def config_from_protocol(spec: Dict[str, Any]) -> OrganismConfig:
         meta_size=int(org.get("meta_size", 100)),
         max_middle=int(org.get("max_middle", 10)),
         flags=flags,
-        plasticity=PlasticityConfig(enabled=flags.plasticity),
+        plasticity=_plasticity_from_protocol(spec, flags.plasticity),
+    )
+
+
+def _plasticity_from_protocol(spec: Dict[str, Any], enabled: bool) -> PlasticityConfig:
+    raw = spec.get("plasticity") or {}
+    return PlasticityConfig(
+        enabled=enabled,
+        lr_pred=float(raw.get("lr_pred", 1.0e-3 if enabled else 0.0)),
+        lr_recon=float(raw.get("lr_recon", 0.0)),
+        lr_hebb=float(raw.get("lr_hebb", 0.0)),
+        hebb_decay=float(raw.get("hebb_decay", 1.0e-4)),
+        homeostatic_rate=float(raw.get("homeostatic_rate", 0.0)),
+        homeostatic_target=float(raw.get("homeostatic_target", 0.3)),
+        max_delta=float(raw.get("max_delta", 1.0e-2)),
     )
 
 

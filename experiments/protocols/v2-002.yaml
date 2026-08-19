@@ -1,4 +1,4 @@
-# Phase 1 — local adaptation. Plasticity on; Workbench construction still off.
+# Phase 1 — next-activation prediction only. No recon/Hebbian/homeostasis.
 name: v2-002
 phase: 1
 seed: 42
@@ -21,6 +21,11 @@ features:
   workbench_resize: false
   workbench_compose: false
   program_modules: false
+plasticity:
+  lr_pred: 0.001
+  lr_recon: 0
+  lr_hebb: 0
+  homeostatic_rate: 0
 environment:
   type: signal_prediction
   period: 4

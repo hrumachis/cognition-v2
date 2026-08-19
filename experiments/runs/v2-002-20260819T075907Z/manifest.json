@@ -1,0 +1,15 @@
+{
+  "name": "v2-002",
+  "phase": 1,
+  "seed": 42,
+  "source_hash": "a403eff0662b4f09e35a4339a8d58b174d4cf667cc13cc455f02c29f2ec8b5fc",
+  "protocol_hash": "a4c6780611e5adb09fa3f09866089f38d6796e8dd34bf1682a715a93440c8ccd",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "0afd3bf85d02508fab83c51b4e7fb4022e28322d61221a0e153c8560383634fc",
+  "end_state_hash": "2177ef543d975f962b4743864f1bf7257da390503f2aabb73b736bba916c57dd",
+  "end_trace_hash": "bfd7215716e9b64f5c5eb0cdd6774febe706d389d05a5145ffcf6cb56a8313ee",
+  "clock": 385,
+  "created_utc": "2026-08-19T07:59:07.954287+00:00"
+}

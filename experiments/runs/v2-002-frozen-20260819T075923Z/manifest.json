@@ -1,0 +1,15 @@
+{
+  "name": "v2-002-frozen",
+  "phase": 1,
+  "seed": 42,
+  "source_hash": "a403eff0662b4f09e35a4339a8d58b174d4cf667cc13cc455f02c29f2ec8b5fc",
+  "protocol_hash": "dcf109b545b32f7b3daf00b5bda18f0831eda8ba0ec333b2da060fc4df21049a",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "8231073f7f02c22a7fb95a2ff2d99bc0ce1702c33f77b62f2a5f0df3053e44ad",
+  "end_state_hash": "914c1b3143e21db67b2a6775ff24d4044010aeb9d473468c12aa19deeccbb60d",
+  "end_trace_hash": "0612f7cfc06e77d7ab4584607cd290617d3bf4478fd8b6571e78f089fcbf58ee",
+  "clock": 385,
+  "created_utc": "2026-08-19T07:59:23.721510+00:00"
+}

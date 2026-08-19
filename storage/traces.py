@@ -36,6 +36,22 @@ class TraceLog:
     def of_kind(self, kind: str) -> List[TraceEvent]:
         return [e for e in self.events if e.kind == kind]
 
+    def prediction_metrics(self) -> Dict[str, float]:
+        """Internal next-activation ||P_{t-1}-X_t||^2. Not a reward."""
+        vals = [float(e.data["mse"]) for e in self.of_kind("prediction_error") if "mse" in e.data]
+        if not vals:
+            return {
+                "internal_prediction_mse": 0.0,
+                "internal_prediction_mse_tail": 0.0,
+                "internal_prediction_n": 0.0,
+            }
+        tail = vals[-max(1, len(vals) // 4) :]
+        return {
+            "internal_prediction_mse": sum(vals) / len(vals),
+            "internal_prediction_mse_tail": sum(tail) / len(tail),
+            "internal_prediction_n": float(len(vals)),
+        }
+
     def fingerprint(self) -> str:
         return complete_trace_hash(self)
 

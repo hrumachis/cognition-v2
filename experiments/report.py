@@ -38,6 +38,14 @@ def write_run(
     end_trace = complete_trace_hash(organism.kernel.traces)
     telemetry = organism.kernel.snapshot_telemetry().as_dict()
     diagnostics = organism.kernel.snapshot_diagnostics().as_dict()
+    env_metrics = env.metrics()
+    internal = organism.kernel.traces.prediction_metrics()
+    metrics = {
+        **env_metrics,
+        "external_output_next_pattern_mse": env_metrics.get("prediction_mse"),
+        "external_output_next_pattern_mse_tail": env_metrics.get("prediction_mse_tail"),
+        **internal,
+    }
 
     manifest = {
         "name": spec.get("name", protocol_path.stem),
@@ -56,7 +64,7 @@ def write_run(
     }
     report = {
         **manifest,
-        "metrics": env.metrics(),
+        "metrics": metrics,
         "telemetry": telemetry,
         "diagnostics": diagnostics,
         "modules": len(organism.kernel.registry),
