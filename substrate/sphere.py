@@ -74,6 +74,13 @@ class NeuralSphere(Module):
         self.b = torch.zeros(n_points, device=device, dtype=dtype)
         self.port_gain = torch.ones(n_points, device=device, dtype=dtype)
         self._plasticity = LocalPlasticity(plasticity or PlasticityConfig())
+        self.is_router = False
+        self.W_r: torch.Tensor | None = None
+        self.b_r: torch.Tensor | None = None
+        self._route_feat: torch.Tensor | None = None
+        self._route_logits: torch.Tensor | None = None
+        self._route_chosen: torch.Tensor | None = None
+        self._route_ema_l: float = 0.0
         self._pending_x: torch.Tensor | None = None
         self._open_prediction: torch.Tensor | None = None
         self._open_prediction_state: torch.Tensor | None = None
@@ -208,15 +215,88 @@ class NeuralSphere(Module):
         self._prediction_state_due = None
         self._pending_x = None
         self._last_prediction_mse = None
+        self._route_feat = None
+        self._route_logits = None
+        self._route_chosen = None
+
+    def ensure_router(self, n_routes: int, generator: torch.Generator | None = None) -> None:
+        """One learned score per outgoing internal route. Input is [H; P]."""
+        self.is_router = True
+        cols = 2 * self.n_points
+        if self.W_r is not None and self.W_r.shape[0] >= n_routes and self.W_r.shape[1] == cols:
+            return
+        g = 0.1 / (cols ** 0.5)
+        w = torch.empty(n_routes, cols, device=self.device, dtype=self.dtype)
+        if generator is None:
+            w.normal_(0.0, g)
+        else:
+            w.normal_(0.0, g, generator=generator)
+        if self.W_r is not None:
+            r = min(n_routes, self.W_r.shape[0])
+            c = min(cols, self.W_r.shape[1])
+            w[:r, :c] = self.W_r[:r, :c]
+        self.W_r = w
+        b = torch.zeros(n_routes, device=self.device, dtype=self.dtype)
+        if self.b_r is not None:
+            b[: min(n_routes, self.b_r.numel())] = self.b_r[: min(n_routes, self.b_r.numel())]
+        self.b_r = b
+
+    def route_logits(self, n_routes: int, *, use_prediction: bool) -> torch.Tensor:
+        if self.W_r is None or self.b_r is None:
+            self.ensure_router(n_routes)
+        assert self.W_r is not None and self.b_r is not None
+        zeros = torch.zeros(self.n_points, device=self.device, dtype=self.dtype)
+        pred = self._open_prediction if (use_prediction and self._open_prediction is not None) else zeros
+        feat = torch.cat([self.H.flatten(), pred.flatten()])
+        self._route_feat = feat.detach().clone()
+        z = self.W_r[:n_routes] @ feat + self.b_r[:n_routes]
+        self._route_logits = z.detach().clone()
+        return z
+
+    def select_routes(self, n_routes: int, scores: torch.Tensor, threshold: float) -> List[int]:
+        chosen = [i for i in range(n_routes) if float(scores[i].item()) > threshold]
+        if not chosen:
+            chosen = [int(torch.argmax(scores).item())]
+        mask = torch.zeros(n_routes, device=self.device, dtype=self.dtype)
+        for i in chosen:
+            mask[i] = 1.0
+        self._route_chosen = mask
+        return chosen
+
+    def apply_routing_update(self, loss: float, lr: float) -> None:
+        """Local: Output's own prediction error credits the previous route choice."""
+        if self.W_r is None or self.b_r is None:
+            return
+        if self._route_feat is None or self._route_logits is None or self._route_chosen is None:
+            return
+        if lr <= 0:
+            return
+        if self._route_feat.numel() != self.W_r.shape[1]:
+            return
+        advantage = loss - self._route_ema_l
+        self._route_ema_l = 0.9 * self._route_ema_l + 0.1 * loss
+        logits = self._route_logits
+        stable = logits - logits.max()
+        softmax = torch.exp(stable)
+        softmax = softmax / softmax.sum().clamp(min=1e-8)
+        grad_z = self._route_chosen - softmax
+        # Lower loss than baseline: reinforce chosen. Higher: punish.
+        self.W_r[: logits.numel()] -= lr * advantage * torch.outer(grad_z, self._route_feat)
+        self.b_r[: logits.numel()] -= lr * advantage * grad_z
 
     def parameters(self) -> Dict[str, torch.Tensor]:
-        return {
+        params = {
             "W_h": self.W_h,
             "W_x": self.W_x,
             "W_pred": self.W_pred,
             "b": self.b,
             "port_gain": self.port_gain,
         }
+        if self.W_r is not None:
+            params["W_r"] = self.W_r
+        if self.b_r is not None:
+            params["b_r"] = self.b_r
+        return params
 
     def state_tensors(self) -> Dict[str, torch.Tensor]:
         tensors = super().state_tensors()
@@ -226,4 +306,23 @@ class NeuralSphere(Module):
             tensors["_open_prediction"] = self._open_prediction
         if self._open_prediction_state is not None:
             tensors["_open_prediction_state"] = self._open_prediction_state
+        if self.is_router:
+            tensors["_route_ema_l"] = torch.tensor(
+                [self._route_ema_l], device=self.device, dtype=self.dtype
+            )
+        if self._route_feat is not None:
+            tensors["_route_feat"] = self._route_feat
+        if self._route_logits is not None:
+            tensors["_route_logits"] = self._route_logits
+        if self._route_chosen is not None:
+            tensors["_route_chosen"] = self._route_chosen
         return tensors
+
+    def load_tensors(self, tensors: Dict[str, torch.Tensor]) -> None:
+        packed = dict(tensors)
+        ema = packed.pop("_route_ema_l", None)
+        super().load_tensors(packed)
+        if ema is not None:
+            self._route_ema_l = float(torch.as_tensor(ema).reshape(-1)[0].item())
+        if self.W_r is not None:
+            self.is_router = True

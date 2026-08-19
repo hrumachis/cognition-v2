@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import torch
 
+from kernel.routing import RoutingConfig
 from organism import Organism
 from organism.config import tiny_config
 from storage.hashing import complete_state_hash, tensor_hex
@@ -37,6 +38,15 @@ def test_hash_includes_future_causal_resource_and_permission_state():
     assert complete_state_hash(org.kernel) != baseline
     core.frozen = not core.frozen
     assert complete_state_hash(org.kernel) == baseline
+
+
+def test_hash_includes_routing_config():
+    fixed = Organism(tiny_config(4, routing=RoutingConfig(mode="fixed")))
+    state = Organism(tiny_config(4, routing=RoutingConfig(mode="state")))
+    pred = Organism(tiny_config(4, routing=RoutingConfig(mode="prediction")))
+    assert complete_state_hash(fixed.kernel) != complete_state_hash(state.kernel)
+    assert complete_state_hash(state.kernel) != complete_state_hash(pred.kernel)
+    assert complete_state_hash(fixed.kernel) != complete_state_hash(pred.kernel)
 
 
 def test_hash_includes_undrained_outputs():

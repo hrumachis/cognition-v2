@@ -1,0 +1,67 @@
+{
+  "name": "p2-2-F",
+  "phase": 2,
+  "seed": 2,
+  "source_hash": "c4177e067a0bffeaa1b5bd2b640bab2d501aa6dc080d3d715a524d37d7929d30",
+  "protocol_hash": "21f9a0df61847d1eeb84751805c75a832ef9a83d34d21acee938d43df055b928",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "50758b2713e65329f828f3031911ac60d8b6604f5eabedf18c744b158020f21c",
+  "end_state_hash": "d45c3dd850678c42491893fb87a3f831ec122f9fac43b7a18744c1b9c33cc5b8",
+  "end_trace_hash": "2919c6318e723c9d812bb9bdc1218e6fc0ac1b1bc3c2184df4e49e7d103eace5",
+  "clock": 385,
+  "created_utc": "2026-08-19T09:15:38.615547+00:00",
+  "metrics": {
+    "t": 64.0,
+    "prediction_mse": 0.7332273178056782,
+    "prediction_mse_tail": 0.8416281530731603,
+    "external_output_next_pattern_mse": 0.7332273178056782,
+    "external_output_next_pattern_mse_tail": 0.8416281530731603,
+    "internal_prediction_mse": 0.1026569721014928,
+    "internal_prediction_mse_tail": 0.1265689574028778,
+    "internal_prediction_n": 3161.0,
+    "n_activations": 3171,
+    "n_signals": 12112,
+    "n_outputs": 381,
+    "n_route_decisions": 0,
+    "mean_route_width": 0.0
+  },
+  "telemetry": {
+    "tick": 385,
+    "signal_count": 12272,
+    "queue_depth": 33,
+    "module_count": 10,
+    "parameter_count": 1924000,
+    "connection_count": 34,
+    "structural_ops": 0,
+    "latency_ticks": 5,
+    "dropped_signals": 0
+  },
+  "diagnostics": {
+    "cpu_seconds": 0.6514607006101869,
+    "memory_bytes": 7736004
+  },
+  "modules": 10,
+  "connections": 34,
+  "trace_events": 22104,
+  "compute": {
+    "n_activations": 3171,
+    "n_signals": 12112,
+    "n_outputs": 381,
+    "n_route_decisions": 0,
+    "mean_route_width": 0.0,
+    "activations_by_module": {
+      "Input": 64,
+      "Middle-0": 383,
+      "Middle-1": 383,
+      "Middle-2": 383,
+      "Middle-3": 383,
+      "Core-0": 382,
+      "Core-1": 382,
+      "Core-2": 382,
+      "Output": 382,
+      "Meta-0": 47
+    }
+  }
+}

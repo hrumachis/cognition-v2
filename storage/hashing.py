@@ -64,6 +64,7 @@ def complete_state_hash(kernel: Any) -> str:
                 "telemetry_period": cfg.telemetry_period,
                 "flags": dict(sorted(cfg.flags.__dict__.items())),
                 "plasticity": dict(sorted(cfg.plasticity.__dict__.items())),
+                "routing": dict(sorted(cfg.routing.__dict__.items())),
             }
         ),
     )

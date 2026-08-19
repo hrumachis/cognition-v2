@@ -49,4 +49,4 @@ The earlier 6/10 “transfer” number was invalid: learned-B continued from tra
 2. Persistent knowledge after state reset (T1): confirmed. Experience became \(W_{\mathrm{pred}}\), independent of transient activity.  
 3. Structural generalization (T2/T3): confirmed on this family, weaker than T1 as expected.
 
-Internal knowledge improves. Behavior does not. Phase 2 is: can those predictions influence computation? Not started.
+Internal knowledge improves. Behavior does not. Phase 2 is prediction-informed routing: `docs/PHASE2_ROUTING.md`.

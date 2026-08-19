@@ -1,0 +1,112 @@
+{
+  "lr_pred": 0.001,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    11,
+    21,
+    42,
+    73,
+    101
+  ],
+  "n_pairs": 10,
+  "online": {
+    "F": {
+      "mean_mse": 0.10642886282154891,
+      "median_mse": 0.10802390278831535,
+      "mean_signals": 12112.0,
+      "mean_activations": 3171.0
+    },
+    "R": {
+      "mean_mse": 0.05590972546813229,
+      "median_mse": 0.056207068700514326,
+      "mean_signals": 11193.5,
+      "mean_activations": 3171.0,
+      "mean_route_width": 1.5955497382198953
+    },
+    "P": {
+      "mean_mse": 0.055741206693298365,
+      "median_mse": 0.05381566561837486,
+      "mean_signals": 11182.8,
+      "mean_activations": 3171.0,
+      "mean_route_width": 1.567539267015707
+    },
+    "P_vs_F": {
+      "mean_delta_mse": 0.48022802097207906,
+      "median_delta_mse": 0.49655371018895306,
+      "positive_mse_pairs": 10,
+      "mean_signal_ratio": 0.9232826948480846,
+      "fewer_signal_pairs": 10,
+      "n": 10
+    },
+    "R_vs_F": {
+      "mean_delta_mse": 0.4774304961538725,
+      "median_delta_mse": 0.49224299440032865,
+      "positive_mse_pairs": 10,
+      "mean_signal_ratio": 0.9241661162483487,
+      "fewer_signal_pairs": 10,
+      "n": 10
+    },
+    "P_vs_R": {
+      "mean_delta_mse": 0.0067588720900298395,
+      "median_delta_mse": 0.0024673385550242717,
+      "positive_mse_pairs": 5,
+      "mean_signal_ratio": 0.9990626593390906,
+      "fewer_signal_pairs": 7,
+      "n": 10
+    }
+  },
+  "transfer_T2": {
+    "F": {
+      "mean_mse": 0.0951184175771517,
+      "median_mse": 0.0882350223096877,
+      "mean_signals": 12112.0,
+      "mean_activations": 3171.0
+    },
+    "R": {
+      "mean_mse": 0.04343975385553156,
+      "median_mse": 0.04301879409258195,
+      "mean_signals": 11099.1,
+      "mean_activations": 3171.0,
+      "mean_route_width": 1.3484293193717278
+    },
+    "P": {
+      "mean_mse": 0.04337719557436851,
+      "median_mse": 0.04308893465391245,
+      "mean_signals": 11088.6,
+      "mean_activations": 3171.0,
+      "mean_route_width": 1.3209424083769634
+    },
+    "P_vs_F": {
+      "mean_delta_mse": 0.5423499088094363,
+      "median_delta_mse": 0.5647177594981538,
+      "positive_mse_pairs": 10,
+      "mean_signal_ratio": 0.915505284015852,
+      "fewer_signal_pairs": 10,
+      "n": 10
+    },
+    "R_vs_F": {
+      "mean_delta_mse": 0.5405160213142522,
+      "median_delta_mse": 0.5188453188604353,
+      "positive_mse_pairs": 10,
+      "mean_signal_ratio": 0.9163721928665787,
+      "fewer_signal_pairs": 10,
+      "n": 10
+    },
+    "P_vs_R": {
+      "mean_delta_mse": 0.009713394699956392,
+      "median_delta_mse": -0.0008396136625403089,
+      "positive_mse_pairs": 5,
+      "mean_signal_ratio": 0.9990907789954621,
+      "fewer_signal_pairs": 3,
+      "n": 10
+    }
+  },
+  "source_hash": "c4177e067a0bffeaa1b5bd2b640bab2d501aa6dc080d3d715a524d37d7929d30",
+  "created_utc": "2026-08-19T09:17:46.437948+00:00",
+  "question": "Can learned predictions improve allocation of computation?",
+  "method": "matched F/R/P; same seed/weights/topology/stream/lr_pred; transfer transplants W_pred and W_r into a fresh organism with learners off"
+}

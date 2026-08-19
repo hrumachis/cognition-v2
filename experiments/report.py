@@ -42,11 +42,17 @@ def write_run(
     diagnostics = organism.kernel.snapshot_diagnostics().as_dict()
     env_metrics = env.metrics()
     internal = organism.kernel.traces.prediction_metrics()
+    compute = organism.kernel.traces.compute_metrics()
     metrics = {
         **env_metrics,
         "external_output_next_pattern_mse": env_metrics.get("prediction_mse"),
         "external_output_next_pattern_mse_tail": env_metrics.get("prediction_mse_tail"),
         **internal,
+        "n_activations": compute["n_activations"],
+        "n_signals": compute["n_signals"],
+        "n_outputs": compute["n_outputs"],
+        "n_route_decisions": compute["n_route_decisions"],
+        "mean_route_width": compute["mean_route_width"],
     }
 
     manifest = {
@@ -72,6 +78,7 @@ def write_run(
         "modules": len(organism.kernel.registry),
         "connections": len(organism.kernel.connections),
         "trace_events": len(organism.kernel.traces.events),
+        "compute": compute,
     }
     (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     (out_dir / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")

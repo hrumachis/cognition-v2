@@ -16,7 +16,7 @@ Enable one mechanism at a time. Otherwise a behavior change cannot be attributed
 | ----- | ------- | -------- |
 | 0 | kernel, signals, spheres, harmonic edges, protected seed, I/O sockets | Is the substrate mechanically correct? |
 | 1 | local next-activation prediction (`lr_pred` only) | Does local prediction reduce \( \|P-X\|^2 \) without a global reward, and does it transfer? |
-| 2 | learned routing | Do modules specialize across signal regimes? |
+| 2 | prediction-informed routing on Output | Can learned predictions improve allocation of computation? |
 | 3 | (no new types) temporal tasks | Does persistence emerge because it is useful? |
 | 4 | `CREATE CONNECT CLONE RETIRE` | Can the organism improve by editing its graph? |
 | 5 | crystallization | Can a successful computation become a reusable module? |
@@ -37,9 +37,20 @@ external output-vs-next-pattern MSE, plus a per-sphere breakdown.
 held-out transfer: train on one period-4 cycle, freeze \(W_{\mathrm{pred}}\),
 test on a different cycle from the same family.
 
-No global reward. No routing or Workbench yet. Phase 2 is not started.
+No global reward. No Workbench. Phase 1 `lr_pred` stays `0.001`.
 
-Confirmation (10 seeds): mean Δ = 0.243, 10/10 in-distribution. Fresh-state \(W_{\mathrm{pred}}\) transplant (`python main.py transfer-phase1`): T1 same-cycle 10/10 mean Δ 0.387; T2 phase-shift 10/10 mean Δ 0.328; T3 new permutation 10/10 mean Δ 0.284. See `docs/PHASE1_RESULTS.md`. Phase 2 not started.
+Confirmation (10 seeds): mean Δ = 0.243, 10/10 in-distribution. Fresh-state \(W_{\mathrm{pred}}\) transplant (`python main.py transfer-phase1`): T1 same-cycle 10/10 mean Δ 0.387; T2 phase-shift 10/10 mean Δ 0.328; T3 new permutation 10/10 mean Δ 0.284. See `docs/PHASE1_RESULTS.md`.
+
+Phase 2 enables **prediction-informed routing** on the bootstrap Output
+sphere (`docs/PHASE2_ROUTING.md`). Scores are \(z=W_r[H;P]+b_r\), not
+`H[:n_edges]`. Three matched arms: F fixed flood, R from \(H\), P from
+\([H;P]\). `python main.py compare-phase2` runs seeds
+`[1,2,3,4,5,11,21,42,73,101]` on `v2-003-{F,R,P}`, then T2 transfer of
+\(W_{\mathrm{pred}}\) and \(W_r\) into a fresh organism.
+
+Online: R and P beat F 10/10 (mean Δ internal 0.48, ~8% fewer signals,
+equal activations). P vs R is 5/10. T2 transplant vs F is 10/10 (mean Δ
+0.54). See `docs/PHASE2_RESULTS.md`.
 
 ## External measurements (not kernel rewards)
 

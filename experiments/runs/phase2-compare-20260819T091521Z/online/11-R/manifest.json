@@ -1,0 +1,15 @@
+{
+  "name": "p2-11-R",
+  "phase": 2,
+  "seed": 11,
+  "source_hash": "c4177e067a0bffeaa1b5bd2b640bab2d501aa6dc080d3d715a524d37d7929d30",
+  "protocol_hash": "b8ed32d42d6ff97486ae844e75df2d84d2e899c35953d9045ef314ab2aa9d097",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "d7a07ca90adcd16afbab41f9c17474e7af64d6d2e0ebf222768a5b7fdec80d34",
+  "end_state_hash": "7ec464f10fc2756ff1e1466b7efe59bddd61d6f375e98e7c4ac339ee7806bdbd",
+  "end_trace_hash": "8521c69bcb39dea302704ed27b99417f65decc23210c7a6cc47a4b7400be9b2e",
+  "clock": 385,
+  "created_utc": "2026-08-19T09:16:38.969011+00:00"
+}

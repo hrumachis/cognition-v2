@@ -1,0 +1,15 @@
+{
+  "name": "p2-T2-21-R",
+  "phase": 2,
+  "seed": 21,
+  "source_hash": "c4177e067a0bffeaa1b5bd2b640bab2d501aa6dc080d3d715a524d37d7929d30",
+  "protocol_hash": "0f3bfbb7128b40eb2ca3e6a0651fbb0f6b3ffef9818e308ddb23935e68fe2aa3",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "c9a876eaff4c9a009733edf924a5d28456e665786654b03fcf2b641f066a8ea1",
+  "end_state_hash": "d7d05c14dcac0ea7b052a849d343f1dff1a3f83d6ecf76fd2a0ac4c2f778932c",
+  "end_trace_hash": "72dc3221e7d7e08fbac937015e7167b832469055a40e468ac76cac95bc00978a",
+  "clock": 385,
+  "created_utc": "2026-08-19T09:17:00.363342+00:00"
+}

@@ -4,6 +4,7 @@ Usage:
     python main.py run experiments/v2-001.yaml
     python main.py run experiments/protocols/v2-002.yaml
     python main.py validate
+    python main.py compare-phase2
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ import yaml
 
 from environments import make_environment
 from experiments.report import write_run
+from kernel.routing import RoutingConfig
 from organism import FeatureFlags, Organism, OrganismConfig
 from storage.hashing import complete_state_hash, complete_trace_hash, protocol_hash, source_hash
 from substrate.plasticity import PlasticityConfig
@@ -39,6 +41,10 @@ def main(argv: list[str] | None = None) -> int:
         "transfer-phase1",
         help="fresh-state W_pred transplant: T1 same cycle, T2 phase shift, T3 new permutation",
     )
+    sub.add_parser(
+        "compare-phase2",
+        help="matched F/R/P routing arms (fixed vs H vs [H;P]); lr_pred stays 0.001",
+    )
     args = parser.parse_args(argv)
     if args.cmd == "run":
         return run_protocol(args.protocol)
@@ -52,6 +58,10 @@ def main(argv: list[str] | None = None) -> int:
         from experiments.phase1_transfer import run_transfer
 
         return run_transfer()
+    if args.cmd == "compare-phase2":
+        from experiments.phase2_compare import run_comparison
+
+        return run_comparison()
     return 2
 
 
@@ -63,9 +73,10 @@ def load_protocol(path: Path) -> Dict[str, Any]:
 def config_from_protocol(spec: Dict[str, Any]) -> OrganismConfig:
     org = spec.get("organism") or {}
     feat = spec.get("features") or {}
+    routing = _routing_from_protocol(spec)
     flags = FeatureFlags(
         plasticity=bool(feat.get("plasticity", False)),
-        learned_routing=bool(feat.get("learned_routing", False)),
+        learned_routing=routing.learned,
         workbench_create=bool(feat.get("workbench_create", False)),
         workbench_connect=bool(feat.get("workbench_connect", False)),
         workbench_clone=bool(feat.get("workbench_clone", False)),
@@ -84,6 +95,17 @@ def config_from_protocol(spec: Dict[str, Any]) -> OrganismConfig:
         max_middle=int(org.get("max_middle", 10)),
         flags=flags,
         plasticity=_plasticity_from_protocol(spec, flags.plasticity),
+        routing=routing,
+    )
+
+
+def _routing_from_protocol(spec: Dict[str, Any]) -> RoutingConfig:
+    raw = spec.get("routing") or {}
+    mode = str(raw.get("mode", "fixed"))
+    return RoutingConfig(
+        mode=mode,
+        lr_route=float(raw.get("lr_route", 1.0e-3)),
+        threshold=float(raw.get("threshold", 0.0)),
     )
 
 

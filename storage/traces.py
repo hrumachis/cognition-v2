@@ -85,6 +85,26 @@ class TraceLog:
             )
         return rows
 
+    def compute_metrics(self) -> Dict[str, Any]:
+        """Signals, activations, and Output route width. Facts, not a reward."""
+        activations = self.of_kind("activation")
+        signals = self.of_kind("signal")
+        routes = self.of_kind("route")
+        outputs = self.of_kind("output")
+        by_module: Dict[str, int] = {}
+        for event in activations:
+            name = str(event.data.get("module", "?"))
+            by_module[name] = by_module.get(name, 0) + 1
+        widths = [int(event.data.get("n", 0)) for event in routes]
+        return {
+            "n_activations": len(activations),
+            "n_signals": len(signals),
+            "n_outputs": len(outputs),
+            "n_route_decisions": len(routes),
+            "mean_route_width": (sum(widths) / len(widths)) if widths else 0.0,
+            "activations_by_module": by_module,
+        }
+
     def fingerprint(self) -> str:
         return complete_trace_hash(self)
 

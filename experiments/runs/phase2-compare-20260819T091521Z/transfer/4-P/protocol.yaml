@@ -1,0 +1,29 @@
+# Phase 2 arm P — learned routing from [H; P].
+name: v2-003-P
+phase: 2
+seed: 42
+ticks: 64
+inner_ticks: 6
+organism:
+  cores: [100, 100, 100]
+  middles: [200, 200, 500, 500]
+  input_size: 100
+  output_size: 100
+  meta_size: 100
+  max_middle: 10
+features:
+  plasticity: true
+  learned_routing: true
+  workbench_create: false
+plasticity:
+  lr_pred: 0.001
+  lr_recon: 0
+  lr_hebb: 0
+  homeostatic_rate: 0
+routing:
+  mode: prediction
+  lr_route: 0.001
+environment:
+  type: signal_prediction
+  period: 4
+  length: 64

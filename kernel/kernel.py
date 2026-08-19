@@ -140,6 +140,8 @@ class Kernel:
                 generator=self.generator_for(mid),
                 plasticity=plasticity,
             )
+            if name == "Output":
+                module.is_router = True
         module.anchor = anchor
         self.registry.register(module)
         self.sockets.register(
@@ -440,10 +442,16 @@ class Kernel:
             )
             self._activation_seq += 1
             self._project_incoming(module, incoming)
+            learned = self.config.routing.learned and getattr(module, "is_router", False)
+            dests = (
+                self._external_destinations(module)
+                if learned
+                else self._allowed_destinations(module)
+            )
             ctx = ActivationContext(
                 tick=tick,
                 dt=1,
-                allowed_destinations=self._allowed_destinations(module),
+                allowed_destinations=dests,
                 activation_id=activation.activation_id,
                 incoming_signal_ids=incoming_ids,
                 resource_vector=None,
@@ -477,6 +485,8 @@ class Kernel:
                     field=module.field.value,
                     mse=float(pred_mse),
                 )
+                if learned:
+                    module.apply_routing_update(float(pred_mse), self.config.routing.lr_route)
             module.apply_plasticity(
                 PlasticityContext(
                     tick=tick,
@@ -488,6 +498,30 @@ class Kernel:
             )
             if self.flags.plasticity:
                 self.traces.record(tick, "weights", module=module.name)
+            if learned:
+                internal = self._learned_route(module)
+                cap = self.config.max_emissions_per_activation
+                room = max(0, cap - len(requests))
+                internal = internal[:room]
+                if internal and payload_is_safe(module.H):
+                    extra = [
+                        EmissionRequest(
+                            source_socket="interface",
+                            destination_module=dest_id,
+                            destination_socket=dest_socket,
+                            payload=module.H.detach().clone(),
+                            delay=1,
+                        )
+                        for dest_id, dest_socket in internal
+                    ]
+                    requests = list(requests) + extra
+                    self.traces.record(
+                        tick,
+                        "route",
+                        module=module.name,
+                        n=len(internal),
+                        dests=[d[0] for d in internal],
+                    )
             self._dispatch_requests(
                 module, requests, tick, causal_activation_id=activation.activation_id
             )
@@ -553,22 +587,21 @@ class Kernel:
                 projected[:n] = sig.payload[:n]
             module.accumulate_input(projected)
 
-    def _allowed_destinations(self, module: Module) -> Tuple[Tuple[int, str], ...]:
+    def _external_destinations(self, module: Module) -> Tuple[Tuple[int, str], ...]:
         dests: List[Tuple[int, str]] = []
-        if self.flags.learned_routing and isinstance(module, NeuralSphere):
-            # Output/routing sphere may pick destinations from its state
-            # rather than flooding every outgoing edge. Phase 0 leaves this off.
-            dests.extend(self._learned_route(module))
-        else:
-            for conn in self._edges.get(module.id, []):
-                dests.append((conn.dest_id, conn.dest_socket))
         if self.sockets.can_emit_external(module.id, ENV_OUTPUT):
             dests.append((KERNEL_MODULE_ID, ENV_OUTPUT))
         if self.sockets.can_emit_external(module.id, KERNEL_WORKBENCH) and (
             self.flags.workbench_create or self.flags.workbench_connect
         ):
             dests.append((KERNEL_MODULE_ID, KERNEL_WORKBENCH))
-        # Cap emissions.
+        return tuple(dests)
+
+    def _allowed_destinations(self, module: Module) -> Tuple[Tuple[int, str], ...]:
+        dests: List[Tuple[int, str]] = []
+        for conn in self._edges.get(module.id, []):
+            dests.append((conn.dest_id, conn.dest_socket))
+        dests.extend(self._external_destinations(module))
         cap = self.config.max_emissions_per_activation
         return tuple(dests[:cap])
 
@@ -576,18 +609,11 @@ class Kernel:
         edges = self._edges.get(module.id, [])
         if not edges:
             return []
-        # Use the first |E| state coordinates as scores; pick those > 0.
-        scores = module.H[: len(edges)]
-        chosen: List[Tuple[int, str]] = []
-        for conn, score in zip(edges, scores):
-            if float(score.item()) > 0:
-                chosen.append((conn.dest_id, conn.dest_socket))
-        if not chosen:
-            # Always keep one path so the organism cannot mute itself forever.
-            idx = int(torch.argmax(module.H[: len(edges)]).item()) if len(edges) else 0
-            conn = edges[idx]
-            chosen.append((conn.dest_id, conn.dest_socket))
-        return chosen
+        n = len(edges)
+        module.ensure_router(n, generator=self.generator_for(module.id + 31))
+        scores = module.route_logits(n, use_prediction=self.config.routing.uses_prediction)
+        chosen_idx = module.select_routes(n, scores, self.config.routing.threshold)
+        return [(edges[i].dest_id, edges[i].dest_socket) for i in chosen_idx]
 
     def _dispatch_requests(
         self,

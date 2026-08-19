@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Tuple
 
+from kernel.routing import RoutingConfig
 from substrate.plasticity import PlasticityConfig
 
 
@@ -45,6 +46,11 @@ class OrganismConfig:
     telemetry_period: int = 8
     flags: FeatureFlags = field(default_factory=FeatureFlags)
     plasticity: PlasticityConfig = field(default_factory=PlasticityConfig)
+    routing: RoutingConfig = field(default_factory=RoutingConfig)
+
+    def __post_init__(self) -> None:
+        # routing.mode is the source of truth; keep the stage flag aligned.
+        self.flags.learned_routing = self.routing.learned
 
     def resolved_plasticity(self) -> PlasticityConfig:
         cfg = PlasticityConfig(**self.plasticity.__dict__)
@@ -54,7 +60,7 @@ class OrganismConfig:
 
 def tiny_config(seed: int = 0, **updates) -> OrganismConfig:
     """Small harmonic-legal organism for tests. Ratios: 4↔8=2, 4↔20=5."""
-    cfg = OrganismConfig(
+    kwargs = dict(
         seed=seed,
         core_sizes=(4, 4, 4),
         middle_sizes=(8, 8, 20, 20),
@@ -64,6 +70,5 @@ def tiny_config(seed: int = 0, **updates) -> OrganismConfig:
         telemetry_period=10_000,
         max_modules=32,
     )
-    for key, value in updates.items():
-        setattr(cfg, key, value)
-    return cfg
+    kwargs.update(updates)
+    return OrganismConfig(**kwargs)

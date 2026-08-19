@@ -27,7 +27,7 @@ organism/       seed topology, organism handle, telemetry view
 environments/   fact-producing interaction loops
 experiments/    YAML protocols and run artifacts
 storage/        traces and checkpoints
-tests/          Phase 0/1 mechanical checks
+tests/          Phase 0/1/2 mechanical checks
 ```
 
 There is no `logic/`, `memory/`, `strategy/`, or `world_model/` package.
@@ -71,6 +71,8 @@ A sphere may propose `emit → env.output`; the socket layer decides whether tha
 ## Neural spheres
 
 A sphere is a bounded leaky-tanh recurrent module with \(N\) interface points, trainable \(W_h, W_x, W_{pred}, b\), and a port gain. Literal 3D geometry is not used.
+
+Output, when learned routing is on, also has \(W_r, b_r\): one score per outgoing internal edge from \([H;P]\), not from \(H[:k]\). Phase 0/1 keep fixed flood. Only Output routes in Phase 2.
 
 ## Topology A (harmonic)
 

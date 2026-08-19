@@ -1,0 +1,15 @@
+{
+  "name": "p2-42-P",
+  "phase": 2,
+  "seed": 42,
+  "source_hash": "c4177e067a0bffeaa1b5bd2b640bab2d501aa6dc080d3d715a524d37d7929d30",
+  "protocol_hash": "7653c94f88e9534fba9cba35cb25dd1e248408a9cee227cfd959b5c47c3f4492",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "88b5f5f8ee9ceffc140004722a9705f62e729c062d8bcbe1808d22029444c703",
+  "end_state_hash": "6b225e01bb8db403ec7d3a7986968a3465e9e7cfe3f34633b4aaa3aba1fcfcc5",
+  "end_trace_hash": "82a65e8de0cb6f255c0fad3e2f592f45179bd710b65f95b18c04ec76eec22d39",
+  "clock": 385,
+  "created_utc": "2026-08-19T09:17:11.302138+00:00"
+}

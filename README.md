@@ -21,6 +21,7 @@ python main.py run experiments/v2-001.yaml
 python main.py validate
 python main.py confirm-phase1
 python main.py transfer-phase1
+python main.py compare-phase2
 pytest
 ```
 
@@ -32,6 +33,17 @@ python main.py run experiments/protocols/v2-002-frozen.yaml
 ```
 
 The frozen protocol is the same path with `lr_pred: 0`. Fresh-state transfer (transplant \(W_{\mathrm{pred}}\) only): `python main.py transfer-phase1`. Results: `docs/PHASE1_RESULTS.md`.
+
+Phase 2 is prediction-informed routing on Output (`docs/PHASE2_ROUTING.md`). Three matched arms, `lr_pred` still `0.001`:
+
+```bash
+python main.py run experiments/v2-003-F.yaml
+python main.py run experiments/v2-003-R.yaml
+python main.py run experiments/v2-003-P.yaml
+python main.py compare-phase2
+```
+
+Results: `docs/PHASE2_RESULTS.md`.
 
 ## Phase 0 must pass first
 
