@@ -1,0 +1,381 @@
+{
+  "n_events": 21923,
+  "kinds": {
+    "create": 10,
+    "connect": 34,
+    "input": 64,
+    "activation": 3171,
+    "weights": 3171,
+    "signal": 11549,
+    "prediction_error": 3161,
+    "route": 382,
+    "output": 381
+  },
+  "trace_hash": "4a17918d9c582258630a20935d2e6b27563f7c57fec1f7041793a2ab44bbda9e",
+  "tail": [
+    {
+      "tick": 384,
+      "kind": "weights",
+      "data": {
+        "module": "Middle-0"
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "signal",
+      "data": {
+        "src": "Middle-0",
+        "dest": 1,
+        "dest_socket": "interface",
+        "payload_hash": "658e772dc6c75980422408d6aa148fbc05404f7e9d431d46816be3fa3efa7b37",
+        "id": 11693,
+        "causal_activation_id": 3167
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "signal",
+      "data": {
+        "src": "Middle-0",
+        "dest": 3,
+        "dest_socket": "interface",
+        "payload_hash": "658e772dc6c75980422408d6aa148fbc05404f7e9d431d46816be3fa3efa7b37",
+        "id": 11694,
+        "causal_activation_id": 3167
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "signal",
+      "data": {
+        "src": "Middle-0",
+        "dest": 5,
+        "dest_socket": "interface",
+        "payload_hash": "658e772dc6c75980422408d6aa148fbc05404f7e9d431d46816be3fa3efa7b37",
+        "id": 11695,
+        "causal_activation_id": 3167
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "signal",
+      "data": {
+        "src": "Middle-0",
+        "dest": 9,
+        "dest_socket": "interface",
+        "payload_hash": "658e772dc6c75980422408d6aa148fbc05404f7e9d431d46816be3fa3efa7b37",
+        "id": 11696,
+        "causal_activation_id": 3167
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "activation",
+      "data": {
+        "module": "Middle-1",
+        "id": 5,
+        "activation_id": 3168,
+        "incoming": [
+          11656,
+          11664,
+          11678
+        ],
+        "n_in": 3,
+        "state_hash": "01f148fc70cf58fce1a864f7c1b0c1ed39ef9eda59c459ee906ba3f117a7ac1a"
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "prediction_error",
+      "data": {
+        "module": "Middle-1",
+        "id": 5,
+        "field": "middle",
+        "mse": 0.024738483130931854
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "weights",
+      "data": {
+        "module": "Middle-1"
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "signal",
+      "data": {
+        "src": "Middle-1",
+        "dest": 2,
+        "dest_socket": "interface",
+        "payload_hash": "01f148fc70cf58fce1a864f7c1b0c1ed39ef9eda59c459ee906ba3f117a7ac1a",
+        "id": 11697,
+        "causal_activation_id": 3168
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "signal",
+      "data": {
+        "src": "Middle-1",
+        "dest": 4,
+        "dest_socket": "interface",
+        "payload_hash": "01f148fc70cf58fce1a864f7c1b0c1ed39ef9eda59c459ee906ba3f117a7ac1a",
+        "id": 11698,
+        "causal_activation_id": 3168
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "signal",
+      "data": {
+        "src": "Middle-1",
+        "dest": 9,
+        "dest_socket": "interface",
+        "payload_hash": "01f148fc70cf58fce1a864f7c1b0c1ed39ef9eda59c459ee906ba3f117a7ac1a",
+        "id": 11699,
+        "causal_activation_id": 3168
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "activation",
+      "data": {
+        "module": "Middle-2",
+        "id": 6,
+        "activation_id": 3169,
+        "incoming": [
+          11653,
+          11661,
+          11674
+        ],
+        "n_in": 3,
+        "state_hash": "d535ffc4aabe8c4bca2547ca50a564a71c4c8f2678483f75e0fa3ff2b8bdabba"
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "prediction_error",
+      "data": {
+        "module": "Middle-2",
+        "id": 6,
+        "field": "middle",
+        "mse": 0.003948553930968046
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "weights",
+      "data": {
+        "module": "Middle-2"
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "signal",
+      "data": {
+        "src": "Middle-2",
+        "dest": 1,
+        "dest_socket": "interface",
+        "payload_hash": "d535ffc4aabe8c4bca2547ca50a564a71c4c8f2678483f75e0fa3ff2b8bdabba",
+        "id": 11700,
+        "causal_activation_id": 3169
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "signal",
+      "data": {
+        "src": "Middle-2",
+        "dest": 3,
+        "dest_socket": "interface",
+        "payload_hash": "d535ffc4aabe8c4bca2547ca50a564a71c4c8f2678483f75e0fa3ff2b8bdabba",
+        "id": 11701,
+        "causal_activation_id": 3169
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "signal",
+      "data": {
+        "src": "Middle-2",
+        "dest": 7,
+        "dest_socket": "interface",
+        "payload_hash": "d535ffc4aabe8c4bca2547ca50a564a71c4c8f2678483f75e0fa3ff2b8bdabba",
+        "id": 11702,
+        "causal_activation_id": 3169
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "signal",
+      "data": {
+        "src": "Middle-2",
+        "dest": 9,
+        "dest_socket": "interface",
+        "payload_hash": "d535ffc4aabe8c4bca2547ca50a564a71c4c8f2678483f75e0fa3ff2b8bdabba",
+        "id": 11703,
+        "causal_activation_id": 3169
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "activation",
+      "data": {
+        "module": "Middle-3",
+        "id": 7,
+        "activation_id": 3170,
+        "incoming": [
+          11657,
+          11671
+        ],
+        "n_in": 2,
+        "state_hash": "4f38b223012a84817986e60a4e3567c2a358f23b0452c860e1720d775373c298"
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "prediction_error",
+      "data": {
+        "module": "Middle-3",
+        "id": 7,
+        "field": "middle",
+        "mse": 0.0015801205299794674
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "weights",
+      "data": {
+        "module": "Middle-3"
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "signal",
+      "data": {
+        "src": "Middle-3",
+        "dest": 2,
+        "dest_socket": "interface",
+        "payload_hash": "4f38b223012a84817986e60a4e3567c2a358f23b0452c860e1720d775373c298",
+        "id": 11704,
+        "causal_activation_id": 3170
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "signal",
+      "data": {
+        "src": "Middle-3",
+        "dest": 6,
+        "dest_socket": "interface",
+        "payload_hash": "4f38b223012a84817986e60a4e3567c2a358f23b0452c860e1720d775373c298",
+        "id": 11705,
+        "causal_activation_id": 3170
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "signal",
+      "data": {
+        "src": "Middle-3",
+        "dest": 9,
+        "dest_socket": "interface",
+        "payload_hash": "4f38b223012a84817986e60a4e3567c2a358f23b0452c860e1720d775373c298",
+        "id": 11706,
+        "causal_activation_id": 3170
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "activation",
+      "data": {
+        "module": "Output",
+        "id": 9,
+        "activation_id": 3171,
+        "incoming": [
+          11665,
+          11668,
+          11672,
+          11675
+        ],
+        "n_in": 4,
+        "state_hash": "b8215f1dbdb6d029e92ff672b8768702b6449d7972ff4546f2842362d410d396"
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "prediction_error",
+      "data": {
+        "module": "Output",
+        "id": 9,
+        "field": "outer",
+        "mse": 0.4429047405719757
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "weights",
+      "data": {
+        "module": "Output"
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "route",
+      "data": {
+        "module": "Output",
+        "n": 2,
+        "dests": [
+          6,
+          5
+        ]
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "signal",
+      "data": {
+        "src": "Output",
+        "dest": 0,
+        "dest_socket": "env.output",
+        "payload_hash": "b8215f1dbdb6d029e92ff672b8768702b6449d7972ff4546f2842362d410d396",
+        "id": 11707,
+        "causal_activation_id": 3171
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "signal",
+      "data": {
+        "src": "Output",
+        "dest": 6,
+        "dest_socket": "interface",
+        "payload_hash": "b8215f1dbdb6d029e92ff672b8768702b6449d7972ff4546f2842362d410d396",
+        "id": 11708,
+        "causal_activation_id": 3171
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "signal",
+      "data": {
+        "src": "Output",
+        "dest": 5,
+        "dest_socket": "interface",
+        "payload_hash": "b8215f1dbdb6d029e92ff672b8768702b6449d7972ff4546f2842362d410d396",
+        "id": 11709,
+        "causal_activation_id": 3171
+      }
+    },
+    {
+      "tick": 384,
+      "kind": "output",
+      "data": {
+        "src": 9,
+        "payload_hash": "4bb9b0cdf8342bec5cb900f9b6e21e003c708cd24421166a6a3a405963106a3b",
+        "causal_activation_id": 3163
+      }
+    }
+  ]
+}

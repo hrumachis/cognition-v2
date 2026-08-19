@@ -43,14 +43,15 @@ Confirmation (10 seeds): mean Δ = 0.243, 10/10 in-distribution. Fresh-state \(W
 
 Phase 2 enables **prediction-informed routing** on the bootstrap Output
 sphere (`docs/PHASE2_ROUTING.md`). Scores are \(z=W_r[H;P]+b_r\), not
-`H[:n_edges]`. Three matched arms: F fixed flood, R from \(H\), P from
-\([H;P]\). `python main.py compare-phase2` runs seeds
-`[1,2,3,4,5,11,21,42,73,101]` on `v2-003-{F,R,P}`, then T2 transfer of
-\(W_{\mathrm{pred}}\) and \(W_r\) into a fresh organism.
+`H[:n_edges]`. Four matched arms: F flood, S sparse-random at R's
+per-decision width, R from \(H\), P from \([H;P]\).
+`python main.py compare-phase2` runs seeds
+`[1,2,3,4,5,11,21,42,73,101]` on `v2-003-{F,S,R,P}`, then T2 transfer.
 
-Online: R and P beat F 10/10 (mean Δ internal 0.48, ~8% fewer signals,
-equal activations). P vs R is 5/10. T2 transplant vs F is 10/10 (mean Δ
-0.54). See `docs/PHASE2_RESULTS.md`.
+Online: S, R, and P beat F 10/10 (mean Δ internal 0.48, ~8% fewer
+signals, equal activations). R vs S is 4/10 at identical width and
+signal count. P vs R is 5/10. The gated-vs-flood gain is sparsity, not
+learned dest choice. See `docs/PHASE2_RESULTS.md`.
 
 ## External measurements (not kernel rewards)
 

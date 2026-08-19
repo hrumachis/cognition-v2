@@ -2,69 +2,71 @@
 
 `lr_pred` stayed at `0.001`. Prediction rule unchanged. Topology unchanged.
 
-Three matched arms, 10 seeds `[1,2,3,4,5,11,21,42,73,101]`, clocks 385=385.
+Four matched arms, 10 seeds `[1,2,3,4,5,11,21,42,73,101]`, clocks 385=385.
 
 - **F** — fixed flood of every Output→middle edge
+- **S** — random dests at R's per-decision width; no \(W_r\)
 - **R** — \(z = W_r[H;0]+b_r\)
 - **P** — \(z = W_r[H;P]+b_r\)
 
-Δ = (MSE_F − MSE_arm) / MSE_F. Positive means the arm is better than flood.
+S is paired to R: compare-phase2 copies R's route-width sequence, then S draws that many middles from a seeded RNG. Per seed, S and R have identical width, identical Output→middle count, and identical total signal count.
+
+Δ vs F = (MSE_F − MSE_arm) / MSE_F.  
+Δ R vs S = (MSE_S − MSE_R) / MSE_S. Positive means R is better than S.
 
 `python main.py compare-phase2`  
-`experiments/runs/phase2-compare-20260819T091521Z/`
+`experiments/runs/phase2-compare-20260819T094427Z/`
 
-## Online — learned routing vs flood CONFIRMED; P vs R NOT
+The earlier F/R/P-only run is `phase2-compare-20260819T091521Z`. F, R, and P numbers match this run seed-for-seed.
 
-Same period-4 stream, learners on.
+## Online
 
-| | F | R | P |
-|---|---|---|---|
-| mean internal MSE | 0.106 | 0.056 | 0.056 |
-| mean external MSE | 0.723 | 0.531 | 0.526 |
-| mean signals | 12112 | 11194 | 11183 |
-| mean activations | 3171 | 3171 | 3171 |
-| Output→middle signals | 1528 | 610 | 599 |
-| mean route width | 4 (flood) | 1.60 | 1.57 |
+| | F | S | R | P |
+|---|---|---|---|---|
+| mean internal MSE | 0.106 | 0.056 | 0.056 | 0.056 |
+| mean external MSE | 0.723 | 0.531 | 0.531 | 0.526 |
+| mean signals | 12112 | 11194 | 11194 | 11183 |
+| mean activations | 3171 | 3171 | 3171 | 3171 |
+| Output→middle signals | 1528 | 610 | 610 | 599 |
+| mean route width | 4 (flood) | 1.60 | 1.60 | 1.57 |
 
-| contrast | mean Δ internal | positive | mean Δ external | signal ratio | fewer-signal pairs |
-|---|---|---|---|---|---|
-| **P vs F** | **0.480** | **10 / 10** | 0.271 (10/10) | 0.923 | **10 / 10** |
-| **R vs F** | **0.477** | **10 / 10** | 0.265 (10/10) | 0.924 | **10 / 10** |
-| **P vs R** | 0.007 | 5 / 10 | 0.009 (8/10) | 0.999 | 7 / 10 |
+| contrast | mean Δ internal | positive | mean Δ external | signal ratio |
+|---|---|---|---|---|
+| **S vs F** | **0.477** | **10 / 10** | 0.265 (10/10) | 0.924 (10/10 fewer) |
+| **R vs F** | **0.477** | **10 / 10** | 0.265 (10/10) | 0.924 (10/10 fewer) |
+| **P vs F** | **0.480** | **10 / 10** | 0.271 (10/10) | 0.923 (10/10 fewer) |
+| **R vs S** | 0.002 | **4 / 10** | 0.000 (3/10) | 1.000 |
+| **P vs R** | 0.007 | 5 / 10 | 0.009 (8/10) | 0.999 |
 
-Gating Output's recurrent drive beats flooding it: lower internal error, lower external error, ~8% fewer signals. Module **activation** counts are identical — Input still fans out to every middle, so spheres do not turn off. Allocation here is Output→middle fanout, not module on/off.
+Gating Output's recurrent drive beats flooding it. Random sparse (S) is enough. \(W_r\) does not beat equally sparse arbitrary dests. \(P\) does not beat \(H\).
 
-Using \(P\) instead of \(H\) does not add a detectable increment on this family.
+Activations are identical. Input still fans out to every middle. This is signal/routing allocation, not module-compute allocation.
 
-External output **moved**. In Phase 1, \(W_{\mathrm{pred}}\) is not in \(F(H,X)\), so external MSE was identical across pairs. Routing is in the signal graph, so \(H_t\) and `env.output` change.
+## T2 transfer
 
-Selection is not uniform. Example seed 42: F sends 382 to each middle; R sends 0, 0, 52, 382; P sends 11, 0, 50, 371. Preferences are seed-specific.
+Train on identity cycle A. Copy \(W_{\mathrm{pred}}\) (and \(W_r\) for R/P) into a brand-new organism, learners off, phase-shifted cycle `2,3,0,1`. S again uses R's T2 widths. Clocks 385=385.
 
-There is no random-sparse control, so “learned preference” is not fully separated from “sparser feedback.” The policy lives in \(W_r\) and is seed-stable under transplant (below).
+| | F | S | R | P |
+|---|---|---|---|---|
+| mean internal MSE | 0.095 | 0.044 | 0.043 | 0.043 |
+| mean external MSE | 0.736 | 0.509 | 0.509 | 0.501 |
+| mean signals | 12112 | 11099 | 11099 | 11089 |
 
-## T2 transfer — routing policy persists CONFIRMED
+| contrast | mean Δ internal | positive |
+|---|---|---|
+| **S vs F** | **0.537** | **10 / 10** |
+| **R vs F** | **0.541** | **10 / 10** |
+| **P vs F** | **0.542** | **10 / 10** |
+| **R vs S** | 0.010 | 5 / 10 |
+| **P vs R** | 0.010 | 5 / 10 |
 
-Train on identity cycle A. Copy \(W_{\mathrm{pred}}\) and \(W_r\) into a brand-new organism (clock 0, empty queue, \(H=0\), learners off). Test on phase-shifted cycle `2,3,0,1`. Clocks 385=385.
-
-| | F | R | P |
-|---|---|---|---|
-| mean internal MSE | 0.095 | 0.043 | 0.043 |
-| mean external MSE | 0.736 | 0.509 | 0.501 |
-| mean signals | 12112 | 11099 | 11089 |
-
-| contrast | mean Δ internal | positive | signal ratio |
-|---|---|---|---|
-| **P vs F** | **0.542** | **10 / 10** | 0.916 (10/10 fewer) |
-| **R vs F** | **0.541** | **10 / 10** | 0.916 (10/10 fewer) |
-| **P vs R** | 0.010 | 5 / 10 | 0.999 |
-
-T2 is stronger than online against F because the test starts with already-learned \(W_{\mathrm{pred}}\) and \(W_r\). P vs R remains a tie.
+Sparsity transfers. Learned dest selection does not separate from S.
 
 ## What this locks
 
-1. Learned Output routing vs fixed flood: confirmed on this family. Better prediction, better external output, fewer signals, equal activations.  
-2. Prediction-informed scores vs state-only scores: **not** confirmed. \(P\) is available and used in the feature, but it does not win.  
-3. The routing map persists in \(W_r\) after a fresh-state transplant.  
-4. Phase 2 is the first v2 mechanism that changes external behavior.
+1. **Selective recurrent routing vs flood: confirmed.** ~48% lower internal MSE, ~27% lower external MSE, ~8% fewer signals, equal activations. First v2 mechanism that changes external behavior.  
+2. **Learned dest selection vs matched sparse random: not confirmed.** R vs S is 4/10 online, 5/10 on T2. Width and signal budget match exactly. The gain is sparsity of Output→middle feedback, not \(W_r\).  
+3. **Prediction-informed vs state scores: not confirmed.** P vs R remains 5/10. \(P=W_{\mathrm{pred}}H\) is a linear map of \(H\), so R can absorb the same function class.  
+4. **Module activations: unchanged.** A later stage can gate Input→middle if the question is conditional neural compute.
 
-The Phase 2 question was “can learned predictions improve allocation of computation?” The supported claim is narrower: **learned routing** improves allocation versus flood. **Prediction-informed** routing is not yet better than state-informed routing.
+Phase 2 can freeze on those four statements. Do not tune `lr_pred`. Do not start Phase 3 until the next question is specified.

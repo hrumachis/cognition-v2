@@ -27,10 +27,13 @@ inner ticks, and prediction learner. Only routing information differs.
 | arm | `routing.mode` | score |
 | --- | --- | --- |
 | **F** | `fixed` | flood every Output→middle edge |
+| **S** | `sparse` | random dests at R's per-decision width; no \(W_r\) |
 | **R** | `state` | \(z = W_r [H; 0] + b_r\) |
 | **P** | `prediction` | \(z = W_r [H; P] + b_r\) |
 
-Protocols: `experiments/v2-003-F.yaml`, `v2-003-R.yaml`, `v2-003-P.yaml`.
+Protocols: `experiments/v2-003-F.yaml`, `v2-003-S.yaml`, `v2-003-R.yaml`, `v2-003-P.yaml`.
+
+S is the sparsity control. It is not another learned router. Compare-phase2 runs R first, copies its route-width sequence onto S, then S draws that many middle destinations from a seeded RNG. That holds the signal budget while removing learned selection.
 
 ## Mechanism
 
@@ -79,6 +82,7 @@ kernel still has no `utility` / `reward` / `goal`.
 ```bash
 python main.py compare-phase2
 python main.py run experiments/v2-003-F.yaml
+python main.py run experiments/v2-003-S.yaml
 python main.py run experiments/v2-003-R.yaml
 python main.py run experiments/v2-003-P.yaml
 pytest tests/test_phase2_routing.py
@@ -94,4 +98,4 @@ pytest tests/test_phase2_routing.py
 
 ## Results
 
-See `docs/PHASE2_RESULTS.md`. Short version: R and P beat F 10/10 on internal MSE, external MSE, and signal count, at equal activations. P vs R is a tie (5/10). Prediction-informed routing is implemented; it is not yet better than state-informed routing on this family.
+See `docs/PHASE2_RESULTS.md`. Short version: S, R, and P all beat F 10/10. R vs S is a tie (4/10) at identical width and signal budget. P vs R is a tie (5/10). The flood-vs-gated gain is sparsity of recurrent feedback, not learned destination choice, and not \(P\).

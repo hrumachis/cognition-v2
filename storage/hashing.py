@@ -88,6 +88,9 @@ def complete_state_hash(kernel: Any) -> str:
             f"clock={kernel.clock}|sig={kernel._signal_seq}|act={kernel._activation_seq}"
             f"|nid={kernel.registry._next_id}|cid={kernel._next_connection_id}"
             f"|qmax={kernel.scheduler.max_queue}"
+            f"|sw={list(getattr(kernel, '_sparse_widths', []) or [])}"
+            f"|si={int(getattr(kernel, '_sparse_index', 0))}"
+            f"|sc={int(getattr(kernel, '_sparse_choice_seq', 0))}"
         ).encode(),
     )
     for name in sorted(kernel.sockets.subscribers):

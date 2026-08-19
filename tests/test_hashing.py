@@ -44,9 +44,12 @@ def test_hash_includes_routing_config():
     fixed = Organism(tiny_config(4, routing=RoutingConfig(mode="fixed")))
     state = Organism(tiny_config(4, routing=RoutingConfig(mode="state")))
     pred = Organism(tiny_config(4, routing=RoutingConfig(mode="prediction")))
+    sparse = Organism(tiny_config(4, routing=RoutingConfig(mode="sparse")))
     assert complete_state_hash(fixed.kernel) != complete_state_hash(state.kernel)
     assert complete_state_hash(state.kernel) != complete_state_hash(pred.kernel)
     assert complete_state_hash(fixed.kernel) != complete_state_hash(pred.kernel)
+    assert complete_state_hash(sparse.kernel) != complete_state_hash(state.kernel)
+    assert complete_state_hash(sparse.kernel) != complete_state_hash(fixed.kernel)
 
 
 def test_hash_includes_undrained_outputs():

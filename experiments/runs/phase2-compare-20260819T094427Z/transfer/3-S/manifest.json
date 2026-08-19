@@ -1,0 +1,15 @@
+{
+  "name": "p2-T2-3-S",
+  "phase": 2,
+  "seed": 3,
+  "source_hash": "192a1ce77f312213bcd2ccf4746b82e721cad7d95fed4f15c4cba5229eff812a",
+  "protocol_hash": "b9da3c6a793e36068c17097b90438abb531a49267620c5bad4bb2d297985b143",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "c40c774fc34819e94a2a1ccb9dd562844b5e96f1565e704694330f228d053d81",
+  "end_state_hash": "89d84c01eb76910467938240cc0c588f3b0dcd20e3790314c2401064d4ca2a99",
+  "end_trace_hash": "19fd5aab1a67b9f1dbe28e09593f9fb742e0e5d2ba4fa36595d9279e800d771a",
+  "clock": 385,
+  "created_utc": "2026-08-19T09:45:20.174255+00:00"
+}

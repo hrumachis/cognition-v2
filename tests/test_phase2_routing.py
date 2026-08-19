@@ -177,13 +177,17 @@ def test_learned_routing_still_emits_env_output():
 
 def test_learned_routing_flag_follows_mode():
     f = _routed(0, "fixed")
+    s = _routed(0, "sparse")
     r = _routed(0, "state")
     p = _routed(0, "prediction")
     assert f.config.flags.learned_routing is False
+    assert s.config.flags.learned_routing is False
+    assert s.config.routing.gated is True
     assert r.config.flags.learned_routing is True
     assert p.config.flags.learned_routing is True
     assert p.config.routing.uses_prediction is True
     assert r.config.routing.uses_prediction is False
+    assert s.config.routing.learned is False
 
 
 def test_matched_arms_share_initial_sphere_weights():
@@ -278,7 +282,7 @@ def test_learned_routing_is_not_a_kernel_reward():
 def test_v2_003_keeps_phase1_prediction_rates():
     from main import _plasticity_from_protocol, _routing_from_protocol, load_protocol
 
-    expected = {"F": "fixed", "R": "state", "P": "prediction"}
+    expected = {"F": "fixed", "S": "sparse", "R": "state", "P": "prediction"}
     for name, mode in expected.items():
         spec = load_protocol(Path("experiments") / f"v2-003-{name}.yaml")
         plast = _plasticity_from_protocol(spec, True)
@@ -296,3 +300,84 @@ def test_select_routes_falls_back_to_argmax():
     scores = torch.tensor([-0.4, -0.1, -0.9])
     chosen = sphere.select_routes(3, scores, threshold=0.0)
     assert chosen == [1]
+
+
+def test_sparse_matches_state_route_widths_and_creates_no_w_r():
+    r = _routed(5, "state")
+    _drive(r, ticks=12)
+    widths = r.kernel.traces.route_widths()
+    assert widths
+    s = _routed(5, "sparse")
+    s.kernel.set_sparse_widths(widths)
+    _drive(s, ticks=12)
+    assert s.output_module.W_r is None
+    assert r.output_module.W_r is not None
+    sw = s.kernel.traces.route_widths()
+    n = min(len(widths), len(sw))
+    assert n > 0
+    assert sw[:n] == widths[:n]
+
+
+def test_sparse_width_one_does_not_flood():
+    org = _routed(0, "sparse")
+    org.kernel.set_sparse_widths([1] * 64)
+    _drive(org)
+    routes = org.kernel.traces.of_kind("route")
+    assert routes
+    assert all(int(event.data["n"]) == 1 for event in routes)
+    count, dests = _output_middle_signals(org)
+    n_act = _output_activations(org)
+    assert 0 < count <= n_act
+    assert dests <= _middle_ids(org)
+
+
+def test_sparse_twins_match():
+    widths = [1, 2, 1, 1, 2, 1]
+
+    def roll(seed: int):
+        org = _routed(seed, "sparse")
+        org.kernel.set_sparse_widths(widths)
+        g = torch.Generator().manual_seed(seed + 3)
+        for _ in range(4):
+            org.inject(torch.randn(4, generator=g))
+            org.run_ticks(4)
+        return complete_state_hash(org.kernel), complete_trace_hash(org.kernel.traces)
+
+    assert roll(11) == roll(11)
+
+
+def test_sparse_checkpoint_restores_width_cursor(tmp_path: Path):
+    widths = [1, 2, 1, 2, 1, 2, 1, 2]
+    live = _routed(9, "sparse")
+    live.kernel.set_sparse_widths(widths)
+    _drive(live, ticks=6)
+    ckpt = tmp_path / "sparse.pt"
+    live.checkpoint(ckpt)
+
+    restored = _routed(9, "sparse")
+    restored.restore(ckpt)
+    assert list(restored.kernel._sparse_widths) == list(live.kernel._sparse_widths)
+    assert restored.kernel._sparse_index == live.kernel._sparse_index
+    assert restored.kernel._sparse_choice_seq == live.kernel._sparse_choice_seq
+    assert complete_state_hash(live.kernel) == complete_state_hash(restored.kernel)
+
+    more = torch.tensor([0.0, 1.0, 0.0, 0.0])
+    live.inject(more)
+    restored.inject(more)
+    live.run_ticks(5)
+    restored.run_ticks(5)
+    assert complete_state_hash(live.kernel) == complete_state_hash(restored.kernel)
+
+
+def test_sparse_dests_are_not_the_learned_policy():
+    r = _routed(8, "state")
+    _drive(r, ticks=14)
+    widths = r.kernel.traces.route_widths()
+    s = _routed(8, "sparse")
+    s.kernel.set_sparse_widths(widths)
+    _drive(s, ticks=14)
+    r_dests = [tuple(event.data.get("dests") or []) for event in r.kernel.traces.of_kind("route")]
+    s_dests = [tuple(event.data.get("dests") or []) for event in s.kernel.traces.of_kind("route")]
+    n = min(len(r_dests), len(s_dests))
+    assert n > 0
+    assert r_dests[:n] != s_dests[:n]

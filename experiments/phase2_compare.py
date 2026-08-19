@@ -1,11 +1,12 @@
-"""Phase 2 matched arms: fixed vs state-routing vs prediction-routing.
+"""Phase 2 matched arms: flood vs sparse-random vs state vs prediction routing.
 
 F — Output floods every outgoing internal edge
+S — random dests at R's per-decision width; no W_r
 R — Output scores routes from H
 P — Output scores routes from [H; P]
 
 Same seed, sphere weights, topology, input stream, compute limits, lr_pred=0.001.
-Only the routing information differs. Not a StrategyCore.
+Only the routing information differs. S is the sparsity control for R.
 """
 
 from __future__ import annotations
@@ -31,9 +32,13 @@ CONFIRM_SEEDS = [1, 2, 3, 4, 5, 11, 21, 42, 73, 101]
 LR_PRED = 0.001
 ARMS = (
     {"name": "F", "path": Path("experiments") / "v2-003-F.yaml"},
+    {"name": "S", "path": Path("experiments") / "v2-003-S.yaml"},
     {"name": "R", "path": Path("experiments") / "v2-003-R.yaml"},
     {"name": "P", "path": Path("experiments") / "v2-003-P.yaml"},
 )
+ARM_BY_NAME = {arm["name"]: arm for arm in ARMS}
+ONLINE_ORDER = ("R", "S", "F", "P")
+TRANSFER_ORDER = ("R", "S", "F", "P")
 TRANSFER_ENV = {"rotate": 2}
 
 
@@ -49,8 +54,10 @@ def run_comparison() -> int:
     trained: Dict[tuple[int, str], Organism] = {}
     for seed in CONFIRM_SEEDS:
         pair: Dict[str, Any] = {"seed": seed}
-        for arm in ARMS:
-            name = arm["name"]
+        r_widths: List[int] = []
+        for name in ONLINE_ORDER:
+            arm = ARM_BY_NAME[name]
+            widths = r_widths if name == "S" else None
             report, organism = _execute(
                 templates[name],
                 seed=seed,
@@ -58,30 +65,38 @@ def run_comparison() -> int:
                 out_dir=out_root / "online" / f"{seed}-{name}",
                 source=src_hash,
                 protocol_path=arm["path"],
+                sparse_widths=widths,
             )
             trained[(seed, name)] = organism
             pair.update(_arm_fields(name, organism, report))
+            if name == "R":
+                r_widths = organism.kernel.traces.route_widths()
+                pair["width_match_n"] = len(r_widths)
         online_rows.append(pair)
         print(
             json.dumps(
                 {
                     "seed": seed,
                     "mse_F": pair["mse_F"],
+                    "mse_S": pair["mse_S"],
                     "mse_R": pair["mse_R"],
                     "mse_P": pair["mse_P"],
                     "signals_F": pair["signals_F"],
+                    "signals_S": pair["signals_S"],
                     "signals_R": pair["signals_R"],
                     "signals_P": pair["signals_P"],
+                    "width_S": pair["width_S"],
                     "width_R": pair["width_R"],
                     "width_P": pair["width_P"],
                 }
             )
         )
         trow: Dict[str, Any] = {"seed": seed}
-        for arm in ARMS:
-            name = arm["name"]
+        t2_widths: List[int] = []
+        for name in TRANSFER_ORDER:
+            arm = ARM_BY_NAME[name]
             source_org = trained[(seed, name)]
-            report = _eval_fresh(
+            report, t_org = _eval_fresh(
                 templates[name],
                 seed=seed,
                 env_kw=TRANSFER_ENV,
@@ -91,12 +106,14 @@ def run_comparison() -> int:
                 out_dir=out_root / "transfer" / f"{seed}-{name}",
                 source=src_hash,
                 protocol_path=arm["path"],
+                sparse_widths=t2_widths if name == "S" else None,
             )
-            trow.update(_arm_fields(name, None, report, prefix="T2_"))
+            trow.update(_arm_fields(name, t_org, report, prefix="T2_"))
+            if name == "R":
+                t2_widths = t_org.kernel.traces.route_widths()
         transfer_rows.append(trow)
-        del trained[(seed, "F")]
-        del trained[(seed, "R")]
-        del trained[(seed, "P")]
+        for name in ONLINE_ORDER:
+            del trained[(seed, name)]
 
     summary = {
         "lr_pred": LR_PRED,
@@ -106,9 +123,10 @@ def run_comparison() -> int:
         "transfer_T2": _arm_summary(transfer_rows, prefix="T2_"),
         "source_hash": src_hash,
         "created_utc": datetime.now(timezone.utc).isoformat(),
-        "question": "Can learned predictions improve allocation of computation?",
+        "question": "Is learned route selection better than equally sparse random routing?",
         "method": (
-            "matched F/R/P; same seed/weights/topology/stream/lr_pred; "
+            "matched F/S/R/P; same seed/weights/topology/stream/lr_pred; "
+            "S uses R's per-decision route widths with seeded random dests and no W_r; "
             "transfer transplants W_pred and W_r into a fresh organism with learners off"
         ),
     }
@@ -154,6 +172,7 @@ def _execute(
     organism: Optional[Organism] = None,
     env_kw: Optional[Dict[str, Any]] = None,
     lr_pred: Optional[float] = None,
+    sparse_widths: Optional[List[int]] = None,
 ) -> tuple[Dict[str, Any], Organism]:
     spec = copy.deepcopy(template)
     spec["seed"] = seed
@@ -171,6 +190,8 @@ def _execute(
     cfg = config_from_protocol(spec)
     if organism is None:
         organism = Organism(cfg)
+    if sparse_widths is not None:
+        organism.kernel.set_sparse_widths(sparse_widths)
     env_spec = dict(spec.get("environment") or {})
     env_type = env_spec.pop("type", "signal_prediction")
     env = make_environment(
@@ -209,7 +230,8 @@ def _eval_fresh(
     out_dir: Path,
     source: str,
     protocol_path: Path,
-) -> Dict[str, Any]:
+    sparse_widths: Optional[List[int]] = None,
+) -> tuple[Dict[str, Any], Organism]:
     spec = copy.deepcopy(template)
     spec["seed"] = seed
     spec["name"] = name
@@ -228,6 +250,8 @@ def _eval_fresh(
     organism = Organism(cfg)
     implant_w_pred(organism, w_pred)
     implant_routing(organism, routing)
+    if sparse_widths is not None:
+        organism.kernel.set_sparse_widths(sparse_widths)
     assert organism.kernel.clock == 0
     assert organism.kernel.scheduler.empty()
     env_spec = dict(spec.get("environment") or {})
@@ -242,7 +266,7 @@ def _eval_fresh(
     metrics_rows = simulate(
         organism, env, int(spec.get("ticks", 64)), int(spec.get("inner_ticks", 6))
     )
-    return write_run(
+    report = write_run(
         out_dir=out_dir,
         protocol_path=protocol_path,
         spec=spec,
@@ -254,6 +278,7 @@ def _eval_fresh(
         run_protocol_hash=protocol_hash(spec),
         write_checkpoint=False,
     )
+    return report, organism
 
 
 def _arm_fields(
@@ -301,7 +326,7 @@ def _arm_summary(rows: List[Dict[str, Any]], prefix: str) -> Dict[str, Any]:
     if not rows:
         return {}
     out: Dict[str, Any] = {}
-    for arm in ("F", "R", "P"):
+    for arm in ("F", "S", "R", "P"):
         mse = [float(r[f"{prefix}mse_{arm}"]) for r in rows]
         signals = [float(r[f"{prefix}signals_{arm}"]) for r in rows]
         acts = [float(r[f"{prefix}activations_{arm}"]) for r in rows]
@@ -316,6 +341,8 @@ def _arm_summary(rows: List[Dict[str, Any]], prefix: str) -> Dict[str, Any]:
             out[arm]["mean_route_width"] = _mean(width)
     out["P_vs_F"] = _contrast(rows, prefix, "P", "F")
     out["R_vs_F"] = _contrast(rows, prefix, "R", "F")
+    out["S_vs_F"] = _contrast(rows, prefix, "S", "F")
+    out["R_vs_S"] = _contrast(rows, prefix, "R", "S")
     out["P_vs_R"] = _contrast(rows, prefix, "P", "R")
     return out
 

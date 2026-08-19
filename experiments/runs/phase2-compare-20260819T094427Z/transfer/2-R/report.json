@@ -1,0 +1,67 @@
+{
+  "name": "p2-T2-2-R",
+  "phase": 2,
+  "seed": 2,
+  "source_hash": "192a1ce77f312213bcd2ccf4746b82e721cad7d95fed4f15c4cba5229eff812a",
+  "protocol_hash": "bf997cd632a4a744043a218208b02c12c8a1ffb2ebd5b54b4e57146ff2c5d829",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "0067900653476c455c40f0f3409764f9bc6e7fcd3831051aeffcc747bd872613",
+  "end_state_hash": "669a92ba9fc1c1f623fa912a7e6a41e7972609988997f6fe2019bf2c437e8c91",
+  "end_trace_hash": "f5027fc208e908242d4161928ba57ffa050641272b98f8daead9536d41b4c982",
+  "clock": 385,
+  "created_utc": "2026-08-19T09:44:59.337375+00:00",
+  "metrics": {
+    "t": 64.0,
+    "prediction_mse": 0.5302168872021628,
+    "prediction_mse_tail": 0.5962117119839317,
+    "external_output_next_pattern_mse": 0.5302168872021628,
+    "external_output_next_pattern_mse_tail": 0.5962117119839317,
+    "internal_prediction_mse": 0.042088531718814395,
+    "internal_prediction_mse_tail": 0.052312233262471385,
+    "internal_prediction_n": 3161.0,
+    "n_activations": 3171,
+    "n_signals": 11314,
+    "n_outputs": 381,
+    "n_route_decisions": 382,
+    "mean_route_width": 1.9109947643979057
+  },
+  "telemetry": {
+    "tick": 385,
+    "signal_count": 11474,
+    "queue_depth": 31,
+    "module_count": 10,
+    "parameter_count": 1924804,
+    "connection_count": 34,
+    "structural_ops": 0,
+    "latency_ticks": 5,
+    "dropped_signals": 0
+  },
+  "diagnostics": {
+    "cpu_seconds": 0.535879299743101,
+    "memory_bytes": 7740052
+  },
+  "modules": 10,
+  "connections": 34,
+  "trace_events": 18517,
+  "compute": {
+    "n_activations": 3171,
+    "n_signals": 11314,
+    "n_outputs": 381,
+    "n_route_decisions": 382,
+    "mean_route_width": 1.9109947643979057,
+    "activations_by_module": {
+      "Input": 64,
+      "Middle-0": 383,
+      "Middle-1": 383,
+      "Middle-2": 383,
+      "Middle-3": 383,
+      "Core-0": 382,
+      "Core-1": 382,
+      "Core-2": 382,
+      "Output": 382,
+      "Meta-0": 47
+    }
+  }
+}

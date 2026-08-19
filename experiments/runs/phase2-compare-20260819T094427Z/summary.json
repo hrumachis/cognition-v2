@@ -1,0 +1,158 @@
+{
+  "lr_pred": 0.001,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    11,
+    21,
+    42,
+    73,
+    101
+  ],
+  "n_pairs": 10,
+  "online": {
+    "F": {
+      "mean_mse": 0.10642886282154891,
+      "median_mse": 0.10802390278831535,
+      "mean_signals": 12112.0,
+      "mean_activations": 3171.0
+    },
+    "S": {
+      "mean_mse": 0.05588322314242734,
+      "median_mse": 0.054756119015690066,
+      "mean_signals": 11193.5,
+      "mean_activations": 3171.0,
+      "mean_route_width": 1.5955497382198953
+    },
+    "R": {
+      "mean_mse": 0.05590972546813229,
+      "median_mse": 0.056207068700514326,
+      "mean_signals": 11193.5,
+      "mean_activations": 3171.0,
+      "mean_route_width": 1.5955497382198953
+    },
+    "P": {
+      "mean_mse": 0.055741206693298365,
+      "median_mse": 0.05381566561837486,
+      "mean_signals": 11182.8,
+      "mean_activations": 3171.0,
+      "mean_route_width": 1.567539267015707
+    },
+    "P_vs_F": {
+      "mean_delta_mse": 0.48022802097207906,
+      "median_delta_mse": 0.49655371018895306,
+      "positive_mse_pairs": 10,
+      "mean_signal_ratio": 0.9232826948480846,
+      "fewer_signal_pairs": 10,
+      "n": 10
+    },
+    "R_vs_F": {
+      "mean_delta_mse": 0.4774304961538725,
+      "median_delta_mse": 0.49224299440032865,
+      "positive_mse_pairs": 10,
+      "mean_signal_ratio": 0.9241661162483487,
+      "fewer_signal_pairs": 10,
+      "n": 10
+    },
+    "S_vs_F": {
+      "mean_delta_mse": 0.47697634389857235,
+      "median_delta_mse": 0.4963383089153731,
+      "positive_mse_pairs": 10,
+      "mean_signal_ratio": 0.9241661162483487,
+      "fewer_signal_pairs": 10,
+      "n": 10
+    },
+    "R_vs_S": {
+      "mean_delta_mse": 0.001815428363315556,
+      "median_delta_mse": -0.005352872048232305,
+      "positive_mse_pairs": 4,
+      "mean_signal_ratio": 1.0,
+      "fewer_signal_pairs": 0,
+      "n": 10
+    },
+    "P_vs_R": {
+      "mean_delta_mse": 0.0067588720900298395,
+      "median_delta_mse": 0.0024673385550242717,
+      "positive_mse_pairs": 5,
+      "mean_signal_ratio": 0.9990626593390906,
+      "fewer_signal_pairs": 7,
+      "n": 10
+    }
+  },
+  "transfer_T2": {
+    "F": {
+      "mean_mse": 0.0951184175771517,
+      "median_mse": 0.0882350223096877,
+      "mean_signals": 12112.0,
+      "mean_activations": 3171.0
+    },
+    "S": {
+      "mean_mse": 0.04387116439453653,
+      "median_mse": 0.043678451871883434,
+      "mean_signals": 11099.1,
+      "mean_activations": 3171.0,
+      "mean_route_width": 1.3484293193717278
+    },
+    "R": {
+      "mean_mse": 0.04343975385553156,
+      "median_mse": 0.04301879409258195,
+      "mean_signals": 11099.1,
+      "mean_activations": 3171.0,
+      "mean_route_width": 1.3484293193717278
+    },
+    "P": {
+      "mean_mse": 0.04337719557436851,
+      "median_mse": 0.04308893465391245,
+      "mean_signals": 11088.6,
+      "mean_activations": 3171.0,
+      "mean_route_width": 1.3209424083769634
+    },
+    "P_vs_F": {
+      "mean_delta_mse": 0.5423499088094363,
+      "median_delta_mse": 0.5647177594981538,
+      "positive_mse_pairs": 10,
+      "mean_signal_ratio": 0.915505284015852,
+      "fewer_signal_pairs": 10,
+      "n": 10
+    },
+    "R_vs_F": {
+      "mean_delta_mse": 0.5405160213142522,
+      "median_delta_mse": 0.5188453188604353,
+      "positive_mse_pairs": 10,
+      "mean_signal_ratio": 0.9163721928665787,
+      "fewer_signal_pairs": 10,
+      "n": 10
+    },
+    "S_vs_F": {
+      "mean_delta_mse": 0.5365174028681192,
+      "median_delta_mse": 0.5342567592695007,
+      "positive_mse_pairs": 10,
+      "mean_signal_ratio": 0.9163721928665787,
+      "fewer_signal_pairs": 10,
+      "n": 10
+    },
+    "R_vs_S": {
+      "mean_delta_mse": 0.009833989561323031,
+      "median_delta_mse": 0.007487482681010972,
+      "positive_mse_pairs": 5,
+      "mean_signal_ratio": 1.0,
+      "fewer_signal_pairs": 0,
+      "n": 10
+    },
+    "P_vs_R": {
+      "mean_delta_mse": 0.009713394699956392,
+      "median_delta_mse": -0.0008396136625403089,
+      "positive_mse_pairs": 5,
+      "mean_signal_ratio": 0.9990907789954621,
+      "fewer_signal_pairs": 3,
+      "n": 10
+    }
+  },
+  "source_hash": "192a1ce77f312213bcd2ccf4746b82e721cad7d95fed4f15c4cba5229eff812a",
+  "created_utc": "2026-08-19T09:47:36.811936+00:00",
+  "question": "Is learned route selection better than equally sparse random routing?",
+  "method": "matched F/S/R/P; same seed/weights/topology/stream/lr_pred; S uses R's per-decision route widths with seeded random dests and no W_r; transfer transplants W_pred and W_r into a fresh organism with learners off"
+}

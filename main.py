@@ -43,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     sub.add_parser(
         "compare-phase2",
-        help="matched F/R/P routing arms (fixed vs H vs [H;P]); lr_pred stays 0.001",
+        help="matched F/S/R/P routing arms (flood vs sparse-random vs H vs [H;P]); lr_pred stays 0.001",
     )
     args = parser.parse_args(argv)
     if args.cmd == "run":

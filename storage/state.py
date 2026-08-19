@@ -70,6 +70,9 @@ class OrganismState:
     resource_last_input_tick: int = -1
     resource_last_output_tick: int = -1
     pending_outputs: List[List[float]] = field(default_factory=list)
+    sparse_widths: List[int] = field(default_factory=list)
+    sparse_index: int = 0
+    sparse_choice_seq: int = 0
 
     def as_dict(self) -> Dict[str, Any]:
         return asdict(self)

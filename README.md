@@ -38,12 +38,13 @@ Phase 2 is prediction-informed routing on Output (`docs/PHASE2_ROUTING.md`). Thr
 
 ```bash
 python main.py run experiments/v2-003-F.yaml
+python main.py run experiments/v2-003-S.yaml
 python main.py run experiments/v2-003-R.yaml
 python main.py run experiments/v2-003-P.yaml
 python main.py compare-phase2
 ```
 
-Results: `docs/PHASE2_RESULTS.md`.
+Results: `docs/PHASE2_RESULTS.md`. S is the matched sparse-random control for R.
 
 ## Phase 0 must pass first
 

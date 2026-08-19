@@ -1,0 +1,15 @@
+{
+  "name": "p2-4-S",
+  "phase": 2,
+  "seed": 4,
+  "source_hash": "192a1ce77f312213bcd2ccf4746b82e721cad7d95fed4f15c4cba5229eff812a",
+  "protocol_hash": "4a9cd5cecdb4489ceafdc06042fc64f19562f2245c86c2cc0be377a1388103d4",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "aa7afd0cbba08db66838ceb6ae55beab5c05fdc9f5f4cb5bdf59b6be24eb8159",
+  "end_state_hash": "9d3f7577690f4e6abf04534a130ada436a2167ed93c1a7dfc01ab4f2875c5a1a",
+  "end_trace_hash": "7addeb0025b1882c3ca3d2f781a4340ebbb624f9da1e23f321fbb5337e2ed42c",
+  "clock": 385,
+  "created_utc": "2026-08-19T09:45:29.522219+00:00"
+}

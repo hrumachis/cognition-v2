@@ -78,6 +78,9 @@ class Kernel:
         self._generator = torch.Generator(device="cpu")
         self._generator.manual_seed(config.seed)
         self._last_outputs: List[torch.Tensor] = []
+        self._sparse_widths: List[int] = []
+        self._sparse_index: int = 0
+        self._sparse_choice_seq: int = 0
 
     @property
     def clock(self) -> int:
@@ -442,10 +445,11 @@ class Kernel:
             )
             self._activation_seq += 1
             self._project_incoming(module, incoming)
+            gated = self.config.routing.gated and getattr(module, "is_router", False)
             learned = self.config.routing.learned and getattr(module, "is_router", False)
             dests = (
                 self._external_destinations(module)
-                if learned
+                if gated
                 else self._allowed_destinations(module)
             )
             ctx = ActivationContext(
@@ -498,8 +502,12 @@ class Kernel:
             )
             if self.flags.plasticity:
                 self.traces.record(tick, "weights", module=module.name)
-            if learned:
-                internal = self._learned_route(module)
+            if gated:
+                internal = (
+                    self._learned_route(module)
+                    if learned
+                    else self._sparse_route(module)
+                )
                 cap = self.config.max_emissions_per_activation
                 room = max(0, cap - len(requests))
                 internal = internal[:room]
@@ -604,6 +612,36 @@ class Kernel:
         dests.extend(self._external_destinations(module))
         cap = self.config.max_emissions_per_activation
         return tuple(dests[:cap])
+
+    def set_sparse_widths(self, widths: Sequence[int]) -> None:
+        """Pair sparse routing to another arm's per-decision route widths."""
+        self._sparse_widths = [max(1, int(w)) for w in widths]
+        self._sparse_index = 0
+        self._sparse_choice_seq = 0
+
+    def _next_sparse_width(self, n_routes: int) -> int:
+        if n_routes <= 0:
+            return 0
+        if self._sparse_widths:
+            width = self._sparse_widths[self._sparse_index % len(self._sparse_widths)]
+            self._sparse_index += 1
+            return max(1, min(n_routes, width))
+        return 1
+
+    def _sparse_route(self, module: NeuralSphere) -> List[Tuple[int, str]]:
+        edges = self._edges.get(module.id, [])
+        if not edges:
+            return []
+        n = len(edges)
+        k = self._next_sparse_width(n)
+        self._sparse_choice_seq += 1
+        gen = torch.Generator(device="cpu")
+        gen.manual_seed(
+            (self.config.seed * 1_000_003 + module.id * 9176 + self._sparse_choice_seq * 104729)
+            & 0xFFFFFFFF
+        )
+        order = torch.randperm(n, generator=gen).tolist()
+        return [(edges[i].dest_id, edges[i].dest_socket) for i in order[:k]]
 
     def _learned_route(self, module: NeuralSphere) -> List[Tuple[int, str]]:
         edges = self._edges.get(module.id, [])

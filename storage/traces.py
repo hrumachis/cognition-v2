@@ -85,6 +85,9 @@ class TraceLog:
             )
         return rows
 
+    def route_widths(self) -> List[int]:
+        return [int(event.data.get("n", 0)) for event in self.of_kind("route")]
+
     def compute_metrics(self) -> Dict[str, Any]:
         """Signals, activations, and Output route width. Facts, not a reward."""
         activations = self.of_kind("activation")

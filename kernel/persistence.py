@@ -109,6 +109,9 @@ def dump_kernel(kernel: Kernel, path: Path) -> None:
         pending_outputs=[
             tensor.detach().cpu().tolist() for tensor in kernel._last_outputs
         ],
+        sparse_widths=list(getattr(kernel, "_sparse_widths", []) or []),
+        sparse_index=int(getattr(kernel, "_sparse_index", 0)),
+        sparse_choice_seq=int(getattr(kernel, "_sparse_choice_seq", 0)),
     )
     write_snapshot(path, state, tensors)
 
@@ -126,6 +129,9 @@ def load_into_kernel(kernel: Kernel, path: Path) -> None:
     kernel.resources.structural_ops = int(meta.get("resource_structural", 0))
     kernel.resources.last_input_tick = int(meta.get("resource_last_input_tick", -1))
     kernel.resources.last_output_tick = int(meta.get("resource_last_output_tick", -1))
+    kernel._sparse_widths = [int(x) for x in (meta.get("sparse_widths") or [])]
+    kernel._sparse_index = int(meta.get("sparse_index") or 0)
+    kernel._sparse_choice_seq = int(meta.get("sparse_choice_seq") or 0)
     for key, value in (meta.get("flags") or {}).items():
         if hasattr(kernel.flags, key):
             setattr(kernel.flags, key, value)

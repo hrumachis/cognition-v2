@@ -1,0 +1,72 @@
+[
+  {
+    "module": "Core-0",
+    "field": "core",
+    "n_predictions": 381,
+    "mean_mse": 0.013264825156769315,
+    "tail_mse": 0.016917300498799272
+  },
+  {
+    "module": "Core-1",
+    "field": "core",
+    "n_predictions": 381,
+    "mean_mse": 0.013455683033606065,
+    "tail_mse": 0.01779155315537202
+  },
+  {
+    "module": "Core-2",
+    "field": "core",
+    "n_predictions": 381,
+    "mean_mse": 0.0128561786864804,
+    "tail_mse": 0.01594730599930412
+  },
+  {
+    "module": "Input",
+    "field": "outer",
+    "n_predictions": 63,
+    "mean_mse": 0.24843973914782205,
+    "tail_mse": 0.24833340843518575
+  },
+  {
+    "module": "Meta-0",
+    "field": "outer",
+    "n_predictions": 46,
+    "mean_mse": 0.07989493368760399,
+    "tail_mse": 0.08464711565863002
+  },
+  {
+    "module": "Middle-0",
+    "field": "middle",
+    "n_predictions": 382,
+    "mean_mse": 0.018519755868981816,
+    "tail_mse": 0.021083592687194286
+  },
+  {
+    "module": "Middle-1",
+    "field": "middle",
+    "n_predictions": 382,
+    "mean_mse": 0.012492165124467885,
+    "tail_mse": 0.013849737860360428
+  },
+  {
+    "module": "Middle-2",
+    "field": "middle",
+    "n_predictions": 382,
+    "mean_mse": 0.01187405327837803,
+    "tail_mse": 0.012214913995519869
+  },
+  {
+    "module": "Middle-3",
+    "field": "middle",
+    "n_predictions": 382,
+    "mean_mse": 0.010647609289529467,
+    "tail_mse": 0.011791455028670546
+  },
+  {
+    "module": "Output",
+    "field": "outer",
+    "n_predictions": 381,
+    "mean_mse": 0.12185238568928689,
+    "tail_mse": 0.14925112379224678
+  }
+]
