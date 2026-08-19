@@ -1,0 +1,15 @@
+{
+  "name": "local-p1-overnight-P",
+  "phase": 1,
+  "seed": 42,
+  "source_hash": "b83d0b4baa4c661d2b0949f1f867513e61463a3aa4804e297335fe3556dc61fb",
+  "protocol_hash": "d1423d3cfe021ed16e0d511ed2c36da42b1b1910e45702cf9d54d51b9e06fb57",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "241ff7b440551b7cdbc6b4c276eecafa5c9721a2465a3a66beb9db8d58283a66",
+  "end_state_hash": "7d855a04f832f096142fd2333fbddb836736bea9c8557e4ed67ed1568cfe0375",
+  "end_trace_hash": "e4b1490d203bcaaa52935229095db8896f9aebdfaa3658797775bf0513c0c282",
+  "clock": 120001,
+  "created_utc": "2026-08-19T15:22:07.415084+00:00"
+}
