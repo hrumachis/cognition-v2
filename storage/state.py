@@ -67,6 +67,8 @@ class OrganismState:
     resource_signal_count: int = 0
     resource_dropped: int = 0
     resource_structural: int = 0
+    resource_last_input_tick: int = -1
+    resource_last_output_tick: int = -1
 
     def as_dict(self) -> Dict[str, Any]:
         return asdict(self)

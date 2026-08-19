@@ -45,6 +45,12 @@ tick, signal count, queue depth, module count, parameter count, connection count
 
 Wall-clock CPU, wall latency, OS memory and machine load are external diagnostics. They are written into experiment reports and never injected as signals.
 
+`complete_state_hash` covers every deterministic field that can change future evolution: tensors, queue, connector weights, resource counters including logical latency ticks, socket subscribe/emit sets, module protection/origin/frozen bits, connection topology flags, registry id counters, feature flags, and construction config. It does not cover CPU seconds or OS memory. Equal hashes imply equal future evolution under equal future inputs.
+
+Logical latency ticks (`last_input_tick`, `last_output_tick`) are part of checkpoint state. A restored organism must emit the same telemetry as a continuous twin.
+
+Experiment manifests freeze `source_hash` and `protocol_hash` at run start, before the organism is constructed.
+
 ## Isolation
 
 Modules never receive another module object. Incoming payloads are detached-and-cloned at emission and again at delivery. A receiver that mutates its payload cannot corrupt the sender or the queue.

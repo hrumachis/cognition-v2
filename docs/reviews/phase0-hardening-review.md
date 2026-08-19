@@ -1,4 +1,4 @@
-Four things I would fix now
+﻿Four things I would fix now
 1. Causal provenance is currently forgeable
 
 This is a real invariant violation.
@@ -57,8 +57,8 @@ same machine
 can still produce:
 
 slightly different CPU timing
-→ slightly different Meta-0 input
-→ different Meta-0 state
+ΓåÆ slightly different Meta-0 input
+ΓåÆ different Meta-0 state
 
 That violates our deterministic experimental substrate.
 
@@ -143,7 +143,7 @@ payload_sum
 
 Two completely different vectors can have identical sums:
 
-[1,0,−1]
+[1,0,ΓêÆ1]
 
 and:
 
@@ -167,7 +167,7 @@ run v2-001 twice
 same seed
 same environment
 192 microticks
-        ↓
+        Γåô
 state_hash(A) == state_hash(B)
 trace_hash(A) == trace_hash(B)
 
@@ -183,19 +183,19 @@ for the whole sphere-to-sphere relationship.
 
 But the architecture you described was more interesting:
 
-A point 0 ──w0── B point 0
-A point 1 ──w1── B point 1
-A point 2 ──w2── B point 2
+A point 0 ΓöÇΓöÇw0ΓöÇΓöÇ B point 0
+A point 1 ΓöÇΓöÇw1ΓöÇΓöÇ B point 1
+A point 2 ΓöÇΓöÇw2ΓöÇΓöÇ B point 2
 ...
 
-and for a 1→5 harmonic projection:
+and for a 1ΓåÆ5 harmonic projection:
 
 A0
- ├─w0→ B0
- ├─w1→ B1
- ├─w2→ B2
- ├─w3→ B3
- └─w4→ B4
+ Γö£ΓöÇw0ΓåÆ B0
+ Γö£ΓöÇw1ΓåÆ B1
+ Γö£ΓöÇw2ΓåÆ B2
+ Γö£ΓöÇw3ΓåÆ B3
+ ΓööΓöÇw4ΓåÆ B4
 
 Those connector weights are themselves part of the learned relationship between spheres.
 
@@ -215,56 +215,56 @@ For equal sizes:
 
 y
 i
-	​
+	ΓÇï
 
 =w
 i
-	​
+	ΓÇï
 
 x
 i
-	​
+	ΓÇï
 
 .
 
-For 1→k fan:
+For 1ΓåÆk fan:
 
 y
 ik+j
-	​
+	ΓÇï
 
 =w
 ik+j
-	​
+	ΓÇï
 
 x
 i
-	​
+	ΓÇï
 
 .
 
-For k→1:
+For kΓåÆ1:
 
 y
 i
-	​
+	ΓÇï
 
 =
 k
 1
-	​
+	ΓÇï
 
 j
-∑
-	​
+Γêæ
+	ΓÇï
 
 w
 ik+j
-	​
+	ΓÇï
 
 x
 ik+j
-	​
+	ΓÇï
 
 .
 
@@ -297,9 +297,9 @@ Non-symmetric recurrent matrices can support richer rotations, transients, cycle
 A good initialization could be:
 
 random non-symmetric
-        ↓
+        Γåô
 estimate operator/spectral scale
-        ↓
+        Γåô
 scale near desired radius
 
 using a few power iterations rather than a full eigendecomposition.
@@ -311,13 +311,13 @@ Output/routing also needs one conceptual correction
 Currently when learned_routing=True, every NeuralSphere becomes a router, and routing decisions are taken directly from the first coordinates of H:
 
 scores = module.H[:len(edges)]
-score > 0 → use edge
+score > 0 ΓåÆ use edge
 
 I wouldn't keep that.
 
 It permanently assigns semantic meaning:
 
-“first state dimensions = routing control.”
+ΓÇ£first state dimensions = routing control.ΓÇ¥
 
 And if the module gains/removes connections, the meaning of those dimensions changes.
 
@@ -325,11 +325,11 @@ Use a learned routing head instead:
 
 r=W
 route
-	​
+	ΓÇï
 
 H+b
 route
-	​
+	ΓÇï
 
 .
 
@@ -347,7 +347,7 @@ The binary ISA itself is good.
 
 But a NeuralSphere emits values constrained to approximately:
 
-[−1,1].
+[ΓêÆ1,1].
 
 The Workbench path currently converts those floats directly to integers/bytes.
 
@@ -369,7 +369,7 @@ module IDs
 32-bit operands
 ...
 
-So before Phase 4 we need a neural → discrete assembly bridge.
+So before Phase 4 we need a neural ΓåÆ discrete assembly bridge.
 
 For example, a Workbench request head could output:
 
@@ -416,7 +416,7 @@ completely.
 
 That means when you tell me:
 
-“I ran v2-001, check results”
+ΓÇ£I ran v2-001, check resultsΓÇ¥
 
 I won't see them.
 
@@ -444,7 +444,7 @@ device
 dtype
 start/end state hashes
 
-Then run → commit → push → I can inspect everything.
+Then run ΓåÆ commit ΓåÆ push ΓåÆ I can inspect everything.
 
 Do that before the first real experiment.
 
@@ -512,8 +512,8 @@ Then we freeze the substrate and start Phase 1: local adaptation.
 
 My overall assessment
 
-I would keep roughly 85–90% of what is here.
+I would keep roughly 85ΓÇô90% of what is here.
 
-The architecture is not drifting back toward a conventional “AI model with named faculties.” It really is becoming a signal-driven modular neural organism with protected physics and later self-construction, which is the correct direction for this project.
+The architecture is not drifting back toward a conventional ΓÇ£AI model with named faculties.ΓÇ¥ It really is becoming a signal-driven modular neural organism with protected physics and later self-construction, which is the correct direction for this project.
 
 The next work is less exciting but more important: make the physics completely trustworthy before asking what sort of cognition appears inside it.

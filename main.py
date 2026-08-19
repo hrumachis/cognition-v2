@@ -21,7 +21,7 @@ import yaml
 from environments import make_environment
 from experiments.report import write_run
 from organism import FeatureFlags, Organism, OrganismConfig
-from storage.hashing import complete_state_hash, complete_trace_hash
+from storage.hashing import complete_state_hash, complete_trace_hash, protocol_hash, source_hash
 from substrate.plasticity import PlasticityConfig
 
 
@@ -73,6 +73,10 @@ def config_from_protocol(spec: Dict[str, Any]) -> OrganismConfig:
 
 def run_protocol(path: Path) -> int:
     spec = load_protocol(path)
+    # Freeze provenance before constructing the organism so a long run
+    # cannot hash source that was edited after start.
+    run_source_hash = source_hash()
+    run_protocol_hash = protocol_hash(spec)
     cfg = config_from_protocol(spec)
     organism = Organism(cfg)
     env_spec = dict(spec.get("environment") or {})
@@ -113,6 +117,8 @@ def run_protocol(path: Path) -> int:
         env=env,
         start_hash=start_hash,
         metrics_rows=metrics_rows,
+        run_source_hash=run_source_hash,
+        run_protocol_hash=run_protocol_hash,
     )
     print(json.dumps(report, indent=2))
     print(f"wrote {out_dir}")

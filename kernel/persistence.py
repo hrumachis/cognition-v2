@@ -104,6 +104,8 @@ def dump_kernel(kernel: Kernel, path: Path) -> None:
         resource_signal_count=kernel.resources.signal_count,
         resource_dropped=kernel.resources.dropped_signals,
         resource_structural=kernel.resources.structural_ops,
+        resource_last_input_tick=kernel.resources.last_input_tick,
+        resource_last_output_tick=kernel.resources.last_output_tick,
     )
     write_snapshot(path, state, tensors)
 
@@ -119,6 +121,8 @@ def load_into_kernel(kernel: Kernel, path: Path) -> None:
     kernel.resources.signal_count = int(meta.get("resource_signal_count", 0))
     kernel.resources.dropped_signals = int(meta.get("resource_dropped", 0))
     kernel.resources.structural_ops = int(meta.get("resource_structural", 0))
+    kernel.resources.last_input_tick = int(meta.get("resource_last_input_tick", -1))
+    kernel.resources.last_output_tick = int(meta.get("resource_last_output_tick", -1))
     for key, value in (meta.get("flags") or {}).items():
         if hasattr(kernel.flags, key):
             setattr(kernel.flags, key, value)

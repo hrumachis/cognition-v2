@@ -101,7 +101,8 @@ class Module(ABC):
 
     def load_tensors(self, tensors: Dict[str, torch.Tensor]) -> None:
         for name, value in tensors.items():
-            if hasattr(self, name) and torch.is_tensor(getattr(self, name)):
+            current = getattr(self, name, None)
+            if current is None or torch.is_tensor(current):
                 setattr(self, name, value.to(device=self.device, dtype=self.dtype))
 
     def parameter_count(self) -> int:

@@ -11,7 +11,7 @@ from typing import Any, Dict, List
 
 import torch
 
-from storage.hashing import complete_state_hash, complete_trace_hash, protocol_hash, source_hash
+from storage.hashing import complete_state_hash, complete_trace_hash
 
 
 def write_run(
@@ -23,6 +23,8 @@ def write_run(
     env: Any,
     start_hash: str,
     metrics_rows: List[Dict[str, Any]],
+    run_source_hash: str,
+    run_protocol_hash: str,
 ) -> Dict[str, Any]:
     out_dir.mkdir(parents=True, exist_ok=True)
     live = out_dir / "live"
@@ -41,8 +43,8 @@ def write_run(
         "name": spec.get("name", protocol_path.stem),
         "phase": spec.get("phase"),
         "seed": organism.config.seed,
-        "source_hash": source_hash(),
-        "protocol_hash": protocol_hash(spec),
+        "source_hash": run_source_hash,
+        "protocol_hash": run_protocol_hash,
         "torch_version": torch.__version__,
         "device": str(organism.kernel.device),
         "dtype": str(organism.kernel.dtype),

@@ -1,8 +1,8 @@
 """Canonical cryptographic hashes of organism state and traces.
 
-A payload sum is not a fingerprint: [1, 0, -1] and [0, 0, 0] share a sum.
-These hashes cover signal metadata, full payload bytes, activation state,
-structural events and connection weights.
+H(S1) = H(S2) implies the same future evolution under the same future
+inputs, for all deterministic kernel state. Wall-clock diagnostics are
+excluded.
 """
 
 from __future__ import annotations
@@ -33,12 +33,77 @@ def _update(hasher: Any, *parts: bytes) -> None:
         hasher.update(part)
 
 
+def _canonical_bytes(data: dict) -> bytes:
+    return json.dumps(data, sort_keys=True, default=str, separators=(",", ":")).encode()
+
+
 def complete_state_hash(kernel: Any) -> str:
     hasher = hashlib.sha256()
-    _update(hasher, f"clock={kernel.clock}".encode(), f"sig={kernel._signal_seq}".encode())
-    _update(hasher, f"act={getattr(kernel, '_activation_seq', 0)}".encode())
+    cfg = kernel.config
+    _update(
+        hasher,
+        b"cfg",
+        _canonical_bytes(
+            {
+                "seed": cfg.seed,
+                "device": cfg.device,
+                "dtype": cfg.dtype,
+                "core_sizes": list(cfg.core_sizes),
+                "middle_sizes": list(cfg.middle_sizes),
+                "input_size": cfg.input_size,
+                "output_size": cfg.output_size,
+                "meta_size": cfg.meta_size,
+                "max_middle": cfg.max_middle,
+                "max_modules": cfg.max_modules,
+                "max_queue": cfg.max_queue,
+                "max_emissions_per_activation": cfg.max_emissions_per_activation,
+                "emission_threshold": cfg.emission_threshold,
+                "drop_payload_eps": cfg.drop_payload_eps,
+                "leak": cfg.leak,
+                "spectral_radius": cfg.spectral_radius,
+                "telemetry_period": cfg.telemetry_period,
+                "flags": dict(sorted(cfg.flags.__dict__.items())),
+                "plasticity": dict(sorted(cfg.plasticity.__dict__.items())),
+            }
+        ),
+    )
+    meter = kernel.resources
+    _update(
+        hasher,
+        b"res",
+        _canonical_bytes(
+            {
+                "signal_count": meter.signal_count,
+                "dropped_signals": meter.dropped_signals,
+                "structural_ops": meter.structural_ops,
+                "last_input_tick": meter.last_input_tick,
+                "last_output_tick": meter.last_output_tick,
+            }
+        ),
+    )
+    _update(
+        hasher,
+        (
+            f"clock={kernel.clock}|sig={kernel._signal_seq}|act={kernel._activation_seq}"
+            f"|nid={kernel.registry._next_id}|cid={kernel._next_connection_id}"
+            f"|qmax={kernel.scheduler.max_queue}"
+        ).encode(),
+    )
+    for name in sorted(kernel.sockets.subscribers):
+        subs = sorted(kernel.sockets.subscribers[name])
+        _update(hasher, f"sub:{name}:{subs}".encode())
+    for mid in sorted(kernel.sockets.emit_caps):
+        names = sorted(kernel.sockets.emit_caps[mid])
+        _update(hasher, f"emit:{mid}:{names}".encode())
     for module in sorted(kernel.registry, key=lambda m: m.id):
-        _update(hasher, f"m:{module.id}:{module.name}:{module.n_points}".encode())
+        _update(
+            hasher,
+            (
+                f"m:{module.id}:{module.name}:{module.kind}:{module.n_points}:"
+                f"{module.field.value}:{module.origin.value}:"
+                f"p={int(module.protected)}:a={int(module.anchor)}:f={int(module.frozen)}"
+            ).encode(),
+        )
         for name, tensor in sorted(module.parameters().items()):
             _update(hasher, name.encode(), tensor_digest(tensor))
         for name, tensor in sorted(module.state_tensors().items()):
@@ -46,14 +111,28 @@ def complete_state_hash(kernel: Any) -> str:
     for conn in sorted(kernel.connections, key=lambda c: c.id):
         _update(
             hasher,
-            f"c:{conn.id}:{conn.source_id}->{conn.dest_id}:{conn.fan_ratio}:{int(conn.frozen)}".encode(),
+            (
+                f"c:{conn.id}:{conn.source_id}->{conn.dest_id}:"
+                f"{conn.source_socket}->{conn.dest_socket}:"
+                f"{conn.fan_ratio}:{conn.topology.value}:"
+                f"fr={int(conn.frozen)}:learn={int(conn.weights_learnable)}"
+            ).encode(),
             tensor_digest(conn.weights),
         )
+    pending = getattr(kernel, "_pending_actuals", {}) or {}
+    for mid in sorted(pending):
+        tensor = pending[mid]
+        if tensor is not None:
+            _update(hasher, f"pending:{mid}".encode(), tensor_digest(tensor))
     for sig in kernel.scheduler.snapshot_queue():
         causal = sig.causal_activation_id if sig.causal_activation_id is not None else -1
         _update(
             hasher,
-            f"q:{sig.id}:{sig.source_module}->{sig.destination_module}:{sig.timestamp}:{causal}".encode(),
+            (
+                f"q:{sig.id}:{sig.source_module}:{sig.source_socket}->"
+                f"{sig.destination_module}:{sig.destination_socket}:"
+                f"{sig.timestamp}:{causal}"
+            ).encode(),
             tensor_digest(sig.payload),
         )
     return hasher.hexdigest()
@@ -65,10 +144,6 @@ def complete_trace_hash(traces: Any) -> str:
         _update(hasher, f"{event.tick}:{event.kind}:".encode())
         _update(hasher, _canonical_bytes(event.data))
     return hasher.hexdigest()
-
-
-def _canonical_bytes(data: dict) -> bytes:
-    return json.dumps(data, sort_keys=True, default=str, separators=(",", ":")).encode()
 
 
 def source_hash(root: Path | None = None) -> str:
