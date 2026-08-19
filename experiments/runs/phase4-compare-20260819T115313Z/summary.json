@@ -1,0 +1,33 @@
+{
+  "lr_pred": 0.001,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    11,
+    21,
+    42,
+    73,
+    101
+  ],
+  "n_pairs": 10,
+  "mean_acc_F": 0.48836822226489984,
+  "mean_acc_W": 0.48836822226489984,
+  "mean_delta_acc": 0.0,
+  "positive_acc_pairs": 0,
+  "mean_mse_F": 0.12217076119288202,
+  "mean_mse_W": 0.12217224374896818,
+  "mean_delta_mse": -1.2165756756015875e-05,
+  "positive_mse_pairs": 0,
+  "mean_modules_F": 10.0,
+  "mean_modules_W": 10.0,
+  "mean_wb_ok_W": 0.0,
+  "mean_wb_fail_W": 0.0,
+  "graph_changed_pairs": 0,
+  "source_hash": "961e4456660f09f906f19f47c2e8f24b249afe5c5a97c3a8ba514a1835a6232c",
+  "created_utc": "2026-08-19T11:54:11.938893+00:00",
+  "question": "Can the organism improve by editing its own computational graph?",
+  "method": "matched F/W; same seed/weights/stream/lr_pred; W enables CREATE CONNECT CLONE RETIRE; F freezes topology"
+}

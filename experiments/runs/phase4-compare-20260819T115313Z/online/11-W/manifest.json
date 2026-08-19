@@ -1,0 +1,15 @@
+{
+  "name": "p4-11-W",
+  "phase": 4,
+  "seed": 11,
+  "source_hash": "961e4456660f09f906f19f47c2e8f24b249afe5c5a97c3a8ba514a1835a6232c",
+  "protocol_hash": "42faa1e399b3a440f5355d8874293326947bde17afb561517ee1d1bdbeb284a9",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "64e332644ce9f4c37e566461570a927cadb9d4b7114a7beb6b060c4ef653fbbd",
+  "end_state_hash": "2273fc352dd94adc19b885c45610661f408a8529f132a2f717e6c91946391bba",
+  "end_trace_hash": "901813dd0e2f99a4dee53913b6bbd701c8b8d50b89daa6774f9bd8ce6be30d7e",
+  "clock": 385,
+  "created_utc": "2026-08-19T11:53:48.272520+00:00"
+}
