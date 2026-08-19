@@ -120,6 +120,8 @@ def implant_w_pred(organism: Organism, weights: Dict[int, torch.Tensor]) -> None
         if plast is not None:
             plast.config.enabled = False
             plast.config.lr_pred = 0.0
+            if hasattr(plast.config, "lr_r"):
+                plast.config.lr_r = 0.0
     organism.kernel.flags.plasticity = False
     organism.config.flags.plasticity = False
     organism.config.plasticity.enabled = False

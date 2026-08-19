@@ -1,0 +1,15 @@
+{
+  "name": "p3-11-F",
+  "phase": 3,
+  "seed": 11,
+  "source_hash": "ae02a085861cc9b71fd44f072598f6a25739b3547f8642393cd477684f5ae0de",
+  "protocol_hash": "fca42ac238148bd7e44a86913c8052d33bc841a9f492eabbcdc9fb04ba3ab075",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "8736bcaaef903657626af6e92c08393aec159b4d5f6a0a2584202849b02efc55",
+  "end_state_hash": "d87659572328bc7e481d093401a88e8b1317062597a01a8b3e978166ac1c81b9",
+  "end_trace_hash": "0d66bb8ce635fac64e9909806a1ada3f1bd20cd819cb1352a318bfa21b6aeac2",
+  "clock": 769,
+  "created_utc": "2026-08-19T10:19:31.763887+00:00"
+}

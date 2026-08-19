@@ -45,6 +45,10 @@ def main(argv: list[str] | None = None) -> int:
         "compare-phase2",
         help="matched F/S/R/P routing arms (flood vs sparse-random vs H vs [H;P]); lr_pred stays 0.001",
     )
+    sub.add_parser(
+        "compare-phase3",
+        help="matched F/L retention arms (fixed leak vs learnable r); lr_pred stays 0.001",
+    )
     args = parser.parse_args(argv)
     if args.cmd == "run":
         return run_protocol(args.protocol)
@@ -60,6 +64,10 @@ def main(argv: list[str] | None = None) -> int:
         return run_transfer()
     if args.cmd == "compare-phase2":
         from experiments.phase2_compare import run_comparison
+
+        return run_comparison()
+    if args.cmd == "compare-phase3":
+        from experiments.phase3_compare import run_comparison
 
         return run_comparison()
     return 2
@@ -114,6 +122,7 @@ def _plasticity_from_protocol(spec: Dict[str, Any], enabled: bool) -> Plasticity
     return PlasticityConfig(
         enabled=enabled,
         lr_pred=float(raw.get("lr_pred", 1.0e-3 if enabled else 0.0)),
+        lr_r=float(raw.get("lr_r", 0.0)),
         lr_recon=float(raw.get("lr_recon", 0.0)),
         lr_hebb=float(raw.get("lr_hebb", 0.0)),
         hebb_decay=float(raw.get("hebb_decay", 1.0e-4)),

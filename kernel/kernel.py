@@ -481,6 +481,11 @@ class Kernel:
             )
             pred_mse = getattr(module, "_last_prediction_mse", None)
             if pred_mse is not None:
+                extra = {}
+                ch = getattr(module, "_last_channel_mse", None)
+                if ch:
+                    for name, val in zip(("A", "B", "C", "D"), ch):
+                        extra[f"mse_{name}"] = float(val)
                 self.traces.record(
                     tick,
                     "prediction_error",
@@ -488,6 +493,7 @@ class Kernel:
                     id=module.id,
                     field=module.field.value,
                     mse=float(pred_mse),
+                    **extra,
                 )
                 if learned:
                     module.apply_routing_update(float(pred_mse), self.config.routing.lr_route)

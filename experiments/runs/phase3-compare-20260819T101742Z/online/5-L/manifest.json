@@ -1,0 +1,15 @@
+{
+  "name": "p3-5-L",
+  "phase": 3,
+  "seed": 5,
+  "source_hash": "ae02a085861cc9b71fd44f072598f6a25739b3547f8642393cd477684f5ae0de",
+  "protocol_hash": "ff946d3472fa4cd0b6d9a50078f583767308c4ac73839fdfbb5bd12bf77ea550",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "72e5e5942bbfd48ac4304364d7faed6f58722b3a1b89cff3775df4409adf88f1",
+  "end_state_hash": "70dae718f539832e889267b537dcece2dd3f1b69adc6511db062c1e672a92d6b",
+  "end_trace_hash": "8fcb29909eac2938f135089274d9c56fe216ccd99accc765e60277e410038b9a",
+  "clock": 769,
+  "created_utc": "2026-08-19T10:19:17.290715+00:00"
+}

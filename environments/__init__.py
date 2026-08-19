@@ -1,11 +1,13 @@
 from environments.base import EnvEvent, Environment
 from environments.construction import ConstructionEnv
+from environments.multi_timescale import MultiTimescaleEnv
 from environments.routing import RoutingEnv
 from environments.sequence import SequenceEnv
 from environments.signal_prediction import SignalPredictionEnv
 
 ENVIRONMENTS = {
     "signal_prediction": SignalPredictionEnv,
+    "multi_timescale": MultiTimescaleEnv,
     "sequence": SequenceEnv,
     "routing": RoutingEnv,
     "construction": ConstructionEnv,
@@ -24,6 +26,7 @@ __all__ = [
     "ENVIRONMENTS",
     "ConstructionEnv",
     "EnvEvent",
+    "MultiTimescaleEnv",
     "Environment",
     "RoutingEnv",
     "SequenceEnv",

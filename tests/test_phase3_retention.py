@@ -1,0 +1,231 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import torch
+
+from kernel.permissions import Field, Origin
+from organism import Organism
+from organism.config import FeatureFlags, tiny_config
+from storage.hashing import complete_state_hash, complete_trace_hash
+from substrate.plasticity import PlasticityConfig
+from substrate.sphere import NeuralSphere
+
+
+def _pred_cfg(**updates) -> PlasticityConfig:
+    cfg = PlasticityConfig(
+        enabled=True,
+        lr_pred=1.0e-3,
+        lr_r=0.0,
+        lr_recon=0.0,
+        lr_hebb=0.0,
+        homeostatic_rate=0.0,
+        max_delta=1.0e-2,
+    )
+    for key, value in updates.items():
+        setattr(cfg, key, value)
+    return cfg
+
+
+def _organism(seed: int, lr_r: float = 0.0) -> Organism:
+    return Organism(
+        tiny_config(
+            seed,
+            flags=FeatureFlags(plasticity=True),
+            plasticity=_pred_cfg(lr_r=lr_r),
+        )
+    )
+
+
+def _impulse() -> torch.Tensor:
+    return torch.tensor([1.0, 0.0, -0.5, 0.25])
+
+
+def test_uniform_r_recovers_scalar_leak_mix():
+    gen = torch.Generator().manual_seed(0)
+    sphere = NeuralSphere(
+        1,
+        "s",
+        8,
+        field=Field.OUTER,
+        origin=Origin.BOOTSTRAP,
+        device=torch.device("cpu"),
+        dtype=torch.float32,
+        generator=gen,
+        leak=0.4,
+    )
+    assert torch.allclose(sphere.r, torch.full((8,), 0.6))
+    x = torch.zeros(8)
+    sphere.H = torch.linspace(-0.5, 0.5, 8)
+    h_r = sphere.dynamics(x)
+    h_new = sphere._last_hhat
+    expected = 0.6 * torch.linspace(-0.5, 0.5, 8) + 0.4 * h_new + 0.25 * x
+    expected = torch.clamp(expected, -1.0, 1.0)
+    assert torch.allclose(h_r, expected)
+
+
+def test_fixed_retention_does_not_move_r():
+    org = _organism(3, lr_r=0.0)
+    before = {m.name: m.r.detach().clone() for m in org.kernel.registry}
+    org.inject(_impulse())
+    org.run_ticks(12)
+    for module in org.kernel.registry:
+        assert torch.equal(module.r, before[module.name])
+        assert torch.allclose(module.r, torch.full_like(module.r, 1.0 - module.leak))
+
+
+def test_learnable_retention_moves_and_stays_in_unit_interval():
+    org = _organism(3, lr_r=0.01)
+    before = org.kernel.registry.require("Middle-0").r.detach().clone()
+    for _ in range(8):
+        org.inject(_impulse())
+        org.run_ticks(3)
+    after = org.kernel.registry.require("Middle-0").r
+    assert not torch.equal(after, before)
+    assert torch.all(after >= 0.0)
+    assert torch.all(after <= 1.0)
+
+
+def test_first_activation_does_not_update_r():
+    org = _organism(1, lr_r=0.01)
+    sphere = org.kernel.registry.require("Input")
+    before = sphere.r.detach().clone()
+    org.inject(_impulse())
+    org.run_ticks(1)
+    # One kernel tick may not even activate every sphere; if Input activated
+    # once there is no due (hprev, hhat) pair yet.
+    if sphere._activation_count <= 1:
+        assert torch.equal(sphere.r, before)
+
+
+def test_matched_arms_share_initial_r_and_weights():
+    f = _organism(7, lr_r=0.0)
+    l = _organism(7, lr_r=0.01)
+    for name in ("Input", "Output", "Middle-0", "Core-0"):
+        assert torch.equal(f.kernel.registry.require(name).r, l.kernel.registry.require(name).r)
+        assert torch.equal(f.kernel.registry.require(name).W_h, l.kernel.registry.require(name).W_h)
+        assert torch.equal(f.kernel.registry.require(name).W_pred, l.kernel.registry.require(name).W_pred)
+
+
+def test_learnable_retention_twins_match():
+    def roll(seed: int):
+        org = _organism(seed, lr_r=0.01)
+        g = torch.Generator().manual_seed(seed + 3)
+        for _ in range(4):
+            org.inject(torch.randn(4, generator=g))
+            org.run_ticks(4)
+        return complete_state_hash(org.kernel), complete_trace_hash(org.kernel.traces)
+
+    assert roll(11) == roll(11)
+
+
+def test_checkpoint_restores_r(tmp_path: Path):
+    live = _organism(9, lr_r=0.01)
+    live.inject(_impulse())
+    live.run_ticks(8)
+    ckpt = tmp_path / "r.pt"
+    live.checkpoint(ckpt)
+    restored = _organism(9, lr_r=0.01)
+    restored.restore(ckpt)
+    for module in live.kernel.registry:
+        other = restored.kernel.registry.require(module.name)
+        assert torch.equal(module.r, other.r), module.name
+    assert complete_state_hash(live.kernel) == complete_state_hash(restored.kernel)
+    more = torch.tensor([0.0, 1.0, 0.0, 0.0])
+    live.inject(more)
+    restored.inject(more)
+    live.run_ticks(5)
+    restored.run_ticks(5)
+    assert complete_state_hash(live.kernel) == complete_state_hash(restored.kernel)
+
+
+def test_retention_update_does_not_change_w_pred_rule_when_lr_r_zero():
+    from substrate.module import ActivationContext, PlasticityContext
+    from substrate.plasticity import _clip
+
+    cfg = _pred_cfg(lr_r=0.0, lr_pred=1.0e-2, max_delta=1.0)
+    gen = torch.Generator().manual_seed(0)
+    sphere = NeuralSphere(
+        1,
+        "s",
+        4,
+        field=Field.OUTER,
+        origin=Origin.BOOTSTRAP,
+        device=torch.device("cpu"),
+        dtype=torch.float32,
+        generator=gen,
+        plasticity=cfg,
+        leak=0.5,
+        emission_threshold=0.0,
+    )
+    g = torch.Generator().manual_seed(99)
+    sphere.W_pred = torch.randn(4, 4, generator=g) * 0.3
+    x0 = torch.tensor([1.0, 0.0, -0.5, 0.25])
+    x1 = torch.tensor([0.0, 1.0, 0.5, -0.25])
+
+    def drive(x: torch.Tensor) -> None:
+        sphere.accumulate_input(x)
+        sphere.activate([], ActivationContext(tick=0, dt=1, allowed_destinations=()))
+        sphere.apply_plasticity(
+            PlasticityContext(tick=0, dt=1, last_input=None, last_output=None, actual_next=None)
+        )
+
+    w0 = sphere.W_pred.detach().clone()
+    drive(x0)
+    h0 = sphere.H.detach().clone()
+    p0 = sphere._open_prediction.detach().clone()
+    drive(x1)
+    err = p0 - x1
+    expected = w0 - cfg.lr_pred * _clip(torch.outer(err, h0), cfg.max_delta)
+    assert torch.allclose(sphere.W_pred, expected, atol=1e-6)
+
+
+def test_no_memory_module_type():
+    org = _organism(0, lr_r=0.01)
+    names = {m.name.lower() for m in org.kernel.registry}
+    assert "memory" not in names
+    assert not any("memory" in n for n in names)
+    assert not any(getattr(m, "kind", "") == "Memory" for m in org.kernel.registry)
+
+
+def test_multi_timescale_channels_have_declared_lags():
+    from environments.multi_timescale import CHANNEL_NAMES, MultiTimescaleEnv, channel_slices
+
+    env = MultiTimescaleEnv(seed=0, input_size=8, length=48)
+    env.reset()
+    slices = channel_slices(8)
+    obs = {t: env._obs_at(t) for t in range(32)}
+    a, b, c, d = slices
+    for t in range(16):
+        assert torch.equal(obs[t][a], obs[t + 2][a])
+        assert torch.equal(obs[t][b], obs[t + 4][b])
+        assert torch.equal(obs[t][c], obs[t + 16][c])
+    assert not torch.equal(obs[0][d], obs[1][d])
+    assert CHANNEL_NAMES == ("A", "B", "C", "D")
+
+
+def test_multi_timescale_receive_matches_cached_next_obs():
+    from environments.multi_timescale import MultiTimescaleEnv
+
+    env = MultiTimescaleEnv(seed=2, input_size=8, length=8)
+    first = env.reset()
+    nxt = env._obs_at(1)
+    env.receive(first)
+    observed = env.observe()
+    assert observed is not None
+    assert torch.equal(observed, nxt)
+
+
+def test_v2_004_keeps_phase1_prediction_rates():
+    from main import _plasticity_from_protocol, _routing_from_protocol, load_protocol
+
+    for name, lr_r in (("F", 0.0), ("L", 0.01)):
+        spec = load_protocol(Path("experiments") / f"v2-004-{name}.yaml")
+        plast = _plasticity_from_protocol(spec, True)
+        assert plast.lr_pred == 0.001
+        assert plast.lr_r == lr_r
+        assert plast.lr_recon == 0.0
+        assert plast.lr_hebb == 0.0
+        assert spec["phase"] == 3
+        assert spec["environment"]["type"] == "multi_timescale"
+        assert _routing_from_protocol(spec).mode == "fixed"

@@ -1,0 +1,15 @@
+{
+  "name": "p3-42-L",
+  "phase": 3,
+  "seed": 42,
+  "source_hash": "ae02a085861cc9b71fd44f072598f6a25739b3547f8642393cd477684f5ae0de",
+  "protocol_hash": "a01e8e798782e7557a60c77a8ce3105f8f7d46da33dc7b03b6abb332916e129a",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "899ebbe69e6326a8781cec545410b3a4f0f28ee3baa992ff41f6a60bbd37ad31",
+  "end_state_hash": "3a210dd27a2a324748dcc46dae583205a585d0ae5435e8a343dd5c288ce9a523",
+  "end_trace_hash": "8b403b35cdf72e3fb78eea5ef7a78cc4fc5e477b61adec0b1fe59a7e45f8a6f1",
+  "clock": 769,
+  "created_utc": "2026-08-19T10:20:19.648890+00:00"
+}

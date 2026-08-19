@@ -42,12 +42,14 @@ def write_run(
     diagnostics = organism.kernel.snapshot_diagnostics().as_dict()
     env_metrics = env.metrics()
     internal = organism.kernel.traces.prediction_metrics()
+    channels = organism.kernel.traces.channel_metrics()
     compute = organism.kernel.traces.compute_metrics()
     metrics = {
         **env_metrics,
         "external_output_next_pattern_mse": env_metrics.get("prediction_mse"),
         "external_output_next_pattern_mse_tail": env_metrics.get("prediction_mse_tail"),
         **internal,
+        **channels,
         "n_activations": compute["n_activations"],
         "n_signals": compute["n_signals"],
         "n_outputs": compute["n_outputs"],

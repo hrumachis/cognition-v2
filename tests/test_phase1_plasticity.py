@@ -242,6 +242,7 @@ def test_protocol_yaml_sets_prediction_only_rates():
     assert cfg.lr_recon == 0.0
     assert cfg.lr_hebb == 0.0
     assert cfg.homeostatic_rate == 0.0
+    assert cfg.lr_r == 0.0
 
 
 def test_frozen_and_plastic_organisms_diverge():

@@ -51,6 +51,8 @@ Undrained `env.output` payloads (`kernel._last_outputs`) are part of external-in
 
 Open next-activation predictions (`_open_prediction`, `_open_prediction_state`) live on the sphere, not in the kernel. They are checkpointed and hashed. The kernel must not invent a prediction target from the current incoming payload.
 
+Per-point retention \(r\) is a sphere parameter, checkpointed and hashed. Open retention credit (`_open_hprev`, `_open_hhat`) is checkpointed when present.
+
 Routing config (`mode`, `lr_route`, `threshold`) is part of construction state. Sparse-control width schedules and their cursor (`_sparse_widths`, `_sparse_index`, `_sparse_choice_seq`) are checkpointed and hashed when present. On a router, \(W_r\), \(b_r\), the last routing decision (`_route_feat`, `_route_logits`, `_route_chosen`), and the local EMA baseline are checkpointed and hashed. Scores are \(W_r[H;P]+b_r\), never `H[:n_edges]`.
 
 Logical latency ticks (`last_input_tick`, `last_output_tick`) are part of checkpoint state. A restored organism must emit the same telemetry as a continuous twin.

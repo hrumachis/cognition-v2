@@ -22,6 +22,7 @@ python main.py validate
 python main.py confirm-phase1
 python main.py transfer-phase1
 python main.py compare-phase2
+python main.py compare-phase3
 pytest
 ```
 
@@ -44,7 +45,17 @@ python main.py run experiments/v2-003-P.yaml
 python main.py compare-phase2
 ```
 
-Results: `docs/PHASE2_RESULTS.md`. S is the matched sparse-random control for R.
+Results: `docs/PHASE2_RESULTS.md`. S is the matched sparse-random control for R. Phase 2 is frozen.
+
+Phase 3 is adaptive per-point retention (`docs/PHASE3_RETENTION.md`). No Memory type. `lr_pred` still `0.001`:
+
+```bash
+python main.py run experiments/v2-004-F.yaml
+python main.py run experiments/v2-004-L.yaml
+python main.py compare-phase3
+```
+
+Results: `docs/PHASE3_RESULTS.md`.
 
 ## Phase 0 must pass first
 

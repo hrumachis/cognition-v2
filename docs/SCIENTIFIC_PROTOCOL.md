@@ -17,7 +17,7 @@ Enable one mechanism at a time. Otherwise a behavior change cannot be attributed
 | 0 | kernel, signals, spheres, harmonic edges, protected seed, I/O sockets | Is the substrate mechanically correct? |
 | 1 | local next-activation prediction (`lr_pred` only) | Does local prediction reduce \( \|P-X\|^2 \) without a global reward, and does it transfer? |
 | 2 | prediction-informed routing on Output | Can learned predictions improve allocation of computation? |
-| 3 | (no new types) temporal tasks | Does persistence emerge because it is useful? |
+| 3 | learnable per-point retention \(r\) | Can the organism learn what should persist, and for how long? |
 | 4 | `CREATE CONNECT CLONE RETIRE` | Can the organism improve by editing its graph? |
 | 5 | crystallization | Can a successful computation become a reusable module? |
 | 6 | programs over traces | Can cognition learn abstractions over cognition? |
@@ -51,7 +51,16 @@ per-decision width, R from \(H\), P from \([H;P]\).
 Online: S, R, and P beat F 10/10 (mean Δ internal 0.48, ~8% fewer
 signals, equal activations). R vs S is 4/10 at identical width and
 signal count. P vs R is 5/10. The gated-vs-flood gain is sparsity, not
-learned dest choice. See `docs/PHASE2_RESULTS.md`.
+learned dest choice. See `docs/PHASE2_RESULTS.md`. Phase 2 is frozen.
+
+Phase 3 enables **learnable per-point retention** \(r_i\in[0,1]\)
+(`docs/PHASE3_RETENTION.md`). No Memory type. `lr_pred` stays `0.001`.
+No Hebbian / reconstruction / homeostasis / learned routing.
+`python main.py compare-phase3` runs matched F (frozen \(r=1-\lambda\))
+vs L (`lr_r=0.01`) on `multi_timescale` (lags 1/4/16 + noise).
+
+Online: L vs F mean Δ = −0.245, **0/10**. Output \(r\) polarizes high;
+middles do not specialize by timescale. See `docs/PHASE3_RESULTS.md`.
 
 ## External measurements (not kernel rewards)
 

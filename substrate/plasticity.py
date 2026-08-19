@@ -26,6 +26,7 @@ import torch.nn.functional as F
 class PlasticityConfig:
     enabled: bool = False
     lr_pred: float = 1.0e-3
+    lr_r: float = 0.0
     lr_recon: float = 0.0
     lr_hebb: float = 0.0
     hebb_decay: float = 1.0e-4
@@ -51,6 +52,9 @@ class LocalPlasticity:
         prediction_due: torch.Tensor | None,
         prediction_state_due: torch.Tensor | None,
         actual: torch.Tensor | None,
+        r: torch.Tensor | None = None,
+        hprev_due: torch.Tensor | None = None,
+        hhat_due: torch.Tensor | None = None,
     ) -> None:
         cfg = self.config
         if not cfg.enabled:
@@ -68,6 +72,24 @@ class LocalPlasticity:
             if err.numel() == prediction_state_due.numel():
                 grad = torch.outer(err, prediction_state_due)
                 W_pred -= cfg.lr_pred * _clip(grad, cfg.max_delta)
+
+        # Per-point retention. Local: how H_{t-1} (built with r) affected
+        # ||P_{t-1}-X_t||^2. Not a memory type and not a kernel reward.
+        if (
+            cfg.lr_r > 0
+            and r is not None
+            and hprev_due is not None
+            and hhat_due is not None
+            and prediction_due is not None
+            and actual is not None
+            and r.numel() == hprev_due.numel() == hhat_due.numel()
+        ):
+            err = prediction_due - actual
+            if err.numel() == W_pred.shape[0]:
+                dL_dH = W_pred.T @ err
+                grad_r = dL_dH * (hprev_due - hhat_due)
+                r -= _clip(cfg.lr_r * grad_r, cfg.max_delta)
+                r.clamp_(0.0, 1.0)
 
         if cfg.lr_recon > 0 and x_in is not None and x_in.numel() == W_x.shape[1]:
             recon = W_x @ H_pre

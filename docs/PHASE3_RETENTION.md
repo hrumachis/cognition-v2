@@ -1,0 +1,71 @@
+# Phase 3 — adaptive retention
+
+Phase 0 and Phase 1 are frozen. Phase 2 is frozen (`docs/PHASE2_RESULTS.md`).
+`lr_pred` stays at `0.001`. No Hebbian, reconstruction, homeostasis, or
+learned routing.
+
+## Question
+
+> Can the organism learn what information should persist, and for how long?
+
+Not “can memory emerge?” There is no `ShortTermMemory`, `LongTermMemory`,
+or `MemorySphere`. Persistence is a per-point timescale, not a faculty.
+
+## Mechanism
+
+Each neural sphere used a human-chosen scalar leak \(\lambda\):
+
+\[
+H_t = (1-\lambda) H_{t-1} + \lambda \hat H_t + 0.25 X_t
+\]
+
+Replace that with a learnable vector \(r_i \in [0,1]\):
+
+\[
+H_{t,i} = r_i H_{t-1,i} + (1-r_i)\hat H_{t,i} + \text{input drive}
+\]
+
+\(r_i \approx 0\): overwrite rapidly. \(r_i \approx 1\): retain strongly.
+Do not name those short-term or long-term memory.
+
+Initialize \(r_i = 1-\lambda\) so the fixed-leak mix is the special case.
+Local next-activation error \(\|P_{t-1}-X_t\|^2\) adapts \(r\) through
+\(\partial H / \partial r = H_{t-2}-\hat H_{t-1}\) and
+\(\partial L / \partial H = W_{\mathrm{pred}}^\top (P-X)\). Not a kernel
+reward.
+
+## Arms
+
+| arm | `lr_r` | retention |
+| --- | --- | --- |
+| **F** | 0 | frozen \(r_i=1-\lambda\) |
+| **L** | 0.01 | learnable \(r\) |
+
+Same seed, weights, topology, stream, `lr_pred=0.001`, fixed routing.
+
+## Environment
+
+`multi_timescale`: one observation, four unlabeled slices.
+
+| channel | structure |
+| --- | --- |
+| A | period 2 (lag 1) |
+| B | period 4 |
+| C | period 16 |
+| D | i.i.d. noise |
+
+## Commands
+
+```bash
+python main.py compare-phase3
+python main.py run experiments/v2-004-F.yaml
+python main.py run experiments/v2-004-L.yaml
+pytest tests/test_phase3_retention.py
+```
+
+## Results
+
+See `docs/PHASE3_RESULTS.md`. Short version: L is worse than F 10/10
+(mean Δ −0.245). \(r\) moves, especially on Output (mean 0.86, 72% of
+units \(>0.8\)), but middles do not split into fast vs persistent roles.
+Do not tune `lr_r` to chase a sign flip.

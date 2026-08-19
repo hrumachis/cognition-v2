@@ -52,6 +52,29 @@ class TraceLog:
             "internal_prediction_n": float(len(vals)),
         }
 
+    def channel_metrics(self) -> Dict[str, float]:
+        """Input-sphere next-activation MSE by equal-width channel. Not a reward."""
+        keys = ("A", "B", "C", "D")
+        buckets: Dict[str, List[float]] = {k: [] for k in keys}
+        for event in self.of_kind("prediction_error"):
+            if str(event.data.get("module", "")) != "Input":
+                continue
+            for key in keys:
+                name = f"mse_{key}"
+                if name in event.data:
+                    buckets[key].append(float(event.data[name]))
+        out: Dict[str, float] = {}
+        for key in keys:
+            vals = buckets[key]
+            if not vals:
+                out[f"input_mse_{key}"] = 0.0
+                out[f"input_mse_{key}_tail"] = 0.0
+                continue
+            tail = vals[-max(1, len(vals) // 4) :]
+            out[f"input_mse_{key}"] = sum(vals) / len(vals)
+            out[f"input_mse_{key}_tail"] = sum(tail) / len(tail)
+        return out
+
     def prediction_metrics_by_module(self) -> List[Dict[str, Any]]:
         buckets: Dict[str, Dict[str, Any]] = {}
         for event in self.of_kind("prediction_error"):

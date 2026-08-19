@@ -70,7 +70,7 @@ A sphere may propose `emit → env.output`; the socket layer decides whether tha
 
 ## Neural spheres
 
-A sphere is a bounded leaky-tanh recurrent module with \(N\) interface points, trainable \(W_h, W_x, W_{pred}, b\), and a port gain. Literal 3D geometry is not used.
+A sphere is a bounded leaky-tanh recurrent module with \(N\) interface points, trainable \(W_h, W_x, W_{pred}, b\), a per-point retention vector \(r\in[0,1]\), and a port gain. Literal 3D geometry is not used. \(r_i=1-\lambda\) recovers the original scalar leak. Phase 3 may adapt \(r\) from local prediction error; that is not a Memory type.
 
 Output, when learned routing is on, also has \(W_r, b_r\): one score per outgoing internal edge from \([H;P]\), not from \(H[:k]\). Phase 0/1 keep fixed flood. Only Output routes in Phase 2.
 
@@ -96,7 +96,7 @@ Immutable. The organism may submit a small binary program (`CREATE CONNECT DISCO
 
 ## Plasticity
 
-Local, multi-signal, optional. Prediction, reconstruction, Hebbian covariance, and homeostasis. No kernel utility scalar.
+Local, multi-signal, optional. Prediction, per-point retention, reconstruction, Hebbian covariance, and homeostasis. No kernel utility scalar. Phase 3 enables retention on top of prediction only.
 
 ## Runtime
 

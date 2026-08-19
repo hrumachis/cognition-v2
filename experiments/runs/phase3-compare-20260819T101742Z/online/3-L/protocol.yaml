@@ -1,0 +1,28 @@
+# Phase 3 arm L — learnable per-point retention. lr_pred stays 0.001.
+name: v2-004-L
+phase: 3
+seed: 42
+ticks: 128
+inner_ticks: 6
+organism:
+  cores: [100, 100, 100]
+  middles: [200, 200, 500, 500]
+  input_size: 100
+  output_size: 100
+  meta_size: 100
+  max_middle: 10
+features:
+  plasticity: true
+  learned_routing: false
+  workbench_create: false
+plasticity:
+  lr_pred: 0.001
+  lr_r: 0.01
+  lr_recon: 0
+  lr_hebb: 0
+  homeostatic_rate: 0
+routing:
+  mode: fixed
+environment:
+  type: multi_timescale
+  length: 128

@@ -32,6 +32,20 @@ def _spectral_scale(
     return w
 
 
+def _channel_mse(due: torch.Tensor, actual: torch.Tensor, n_ch: int = 4) -> list[float] | None:
+    n = min(due.numel(), actual.numel())
+    if n < n_ch:
+        return None
+    width = n // n_ch
+    if width <= 0:
+        return None
+    out: list[float] = []
+    for i in range(n_ch):
+        sl = slice(i * width, (i + 1) * width)
+        out.append(float(torch.mean((due[sl] - actual[sl]) ** 2).item()))
+    return out
+
+
 class NeuralSphere(Module):
     def __init__(
         self,
@@ -63,6 +77,9 @@ class NeuralSphere(Module):
             dtype=dtype,
         )
         self.leak = leak
+        # r_i in [0,1]: retain H (1) vs overwrite with dynamics (0). Init = 1-leak
+        # so the fixed-leak formula is the special case r_i = 1-λ.
+        self.r = torch.full((n_points,), 1.0 - leak, device=device, dtype=dtype)
         self.emission_threshold = emission_threshold
         self.W_h = torch.empty(n_points, n_points, device=device, dtype=dtype)
         _spectral_scale(self.W_h, spectral_radius, generator)
@@ -86,7 +103,13 @@ class NeuralSphere(Module):
         self._open_prediction_state: torch.Tensor | None = None
         self._prediction_due: torch.Tensor | None = None
         self._prediction_state_due: torch.Tensor | None = None
+        self._open_hprev: torch.Tensor | None = None
+        self._open_hhat: torch.Tensor | None = None
+        self._hprev_due: torch.Tensor | None = None
+        self._hhat_due: torch.Tensor | None = None
+        self._last_hhat: torch.Tensor | None = None
         self._last_prediction_mse: float | None = None
+        self._last_channel_mse: list[float] | None = None
 
     def accumulate_input(self, projected: torch.Tensor) -> None:
         if projected.numel() != self.n_points:
@@ -104,9 +127,11 @@ class NeuralSphere(Module):
         pre = self.W_h @ self.H + self.W_x @ x + self.b
         pre = torch.clamp(pre, -20.0, 20.0)
         h_new = torch.tanh(pre)
+        self._last_hhat = h_new.detach().clone()
         # Residual interface drive so an external impulse is not crushed by
         # a single leaky step before it can leave the sphere.
-        h = (1.0 - self.leak) * self.H + self.leak * h_new + 0.25 * x
+        # r=1-leak recovers the original scalar-leak mix.
+        h = self.r * self.H + (1.0 - self.r) * h_new + 0.25 * x
         return torch.clamp(h, -1.0, 1.0)
 
     def activate(
@@ -133,16 +158,20 @@ class NeuralSphere(Module):
             if self._open_prediction_state is None
             else self._open_prediction_state.detach().clone()
         )
+        self._hprev_due = None if self._open_hprev is None else self._open_hprev.detach().clone()
+        self._hhat_due = None if self._open_hhat is None else self._open_hhat.detach().clone()
         self.H = self.dynamics(x)
         self._pending_x = None
         self._activation_count += 1
         # Measurement only: L = ||P_{t-1} - X_t||^2. Not a reward. P_t is
         # formed after apply_plasticity updates W_pred.
         self._last_prediction_mse = None
+        self._last_channel_mse = None
         if self._prediction_due is not None:
             due = self._prediction_due
             n = min(due.numel(), x.numel())
             self._last_prediction_mse = float(torch.mean((due[:n] - x[:n]) ** 2).item())
+            self._last_channel_mse = _channel_mse(due, x) if self.name == "Input" else None
 
         external = any(
             socket.startswith("env.") or socket.startswith("kernel.")
@@ -178,6 +207,8 @@ class NeuralSphere(Module):
                 actual = padded
             due_p = self._prediction_due
             due_h = self._prediction_state_due
+            due_hprev = self._hprev_due
+            due_hhat = self._hhat_due
             if due_p is not None and due_p.numel() != self.n_points:
                 padded = torch.zeros(self.n_points, device=self.device, dtype=self.dtype)
                 n = min(due_p.numel(), self.n_points)
@@ -199,13 +230,20 @@ class NeuralSphere(Module):
                 prediction_due=due_p,
                 prediction_state_due=due_h,
                 actual=actual,
+                r=self.r,
+                hprev_due=due_hprev,
+                hhat_due=due_hhat,
             )
         # Form P_t after any W_pred update so the stored prediction uses
         # the current predictor, not a one-step-stale copy.
         self._open_prediction = (self.W_pred @ self.H).detach().clone()
         self._open_prediction_state = self.H.detach().clone()
+        self._open_hprev = None if self._last_H is None else self._last_H.detach().clone()
+        self._open_hhat = None if self._last_hhat is None else self._last_hhat.detach().clone()
         self._prediction_due = None
         self._prediction_state_due = None
+        self._hprev_due = None
+        self._hhat_due = None
 
     def reset_state(self) -> None:
         super().reset_state()
@@ -213,8 +251,14 @@ class NeuralSphere(Module):
         self._open_prediction_state = None
         self._prediction_due = None
         self._prediction_state_due = None
+        self._open_hprev = None
+        self._open_hhat = None
+        self._hprev_due = None
+        self._hhat_due = None
+        self._last_hhat = None
         self._pending_x = None
         self._last_prediction_mse = None
+        self._last_channel_mse = None
         self._route_feat = None
         self._route_logits = None
         self._route_chosen = None
@@ -290,6 +334,7 @@ class NeuralSphere(Module):
             "W_x": self.W_x,
             "W_pred": self.W_pred,
             "b": self.b,
+            "r": self.r,
             "port_gain": self.port_gain,
         }
         if self.W_r is not None:
@@ -306,6 +351,10 @@ class NeuralSphere(Module):
             tensors["_open_prediction"] = self._open_prediction
         if self._open_prediction_state is not None:
             tensors["_open_prediction_state"] = self._open_prediction_state
+        if self._open_hprev is not None:
+            tensors["_open_hprev"] = self._open_hprev
+        if self._open_hhat is not None:
+            tensors["_open_hhat"] = self._open_hhat
         if self.is_router:
             tensors["_route_ema_l"] = torch.tensor(
                 [self._route_ema_l], device=self.device, dtype=self.dtype
