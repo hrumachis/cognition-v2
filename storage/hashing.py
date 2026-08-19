@@ -55,6 +55,7 @@ def complete_state_hash(kernel: Any) -> str:
                 "meta_size": cfg.meta_size,
                 "max_middle": cfg.max_middle,
                 "max_modules": cfg.max_modules,
+                "max_module_points": cfg.max_module_points,
                 "max_queue": cfg.max_queue,
                 "max_emissions_per_activation": cfg.max_emissions_per_activation,
                 "emission_threshold": cfg.emission_threshold,

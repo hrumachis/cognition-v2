@@ -22,6 +22,7 @@ The organism can modify:
 
 Duplicate `(source, dest, source_socket, dest_socket)` edges are refused.
 Malformed Workbench blobs must not raise into the scheduler.
+`CREATE`/`RESIZE` may not allocate above `max_module_points`.
 
 ## Protected seed
 

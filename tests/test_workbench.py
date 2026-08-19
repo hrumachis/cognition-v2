@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 import torch
 
 from kernel.errors import PermissionDenied
@@ -129,27 +130,121 @@ def test_compose_wrapper_emits_to_first_member():
     assert wrapper.instructions[0].opcode is Opcode.EMIT
     first = org.kernel.registry.get(a.created_id)
     ctx = ActivationContext(tick=0, dt=1, allowed_destinations=((first.id, "interface"),))
-    payload = torch.ones(8) * 0.5
     from kernel.signal import Signal
 
-    reqs = wrapper.activate(
-        [
-            Signal(
-                id=1,
-                source_module=0,
-                source_socket="interface",
-                destination_module=wrapper.id,
-                destination_socket="interface",
-                payload=payload,
-                timestamp=0,
-                causal_activation_id=None,
+    def ping(value: float, sig_id: int):
+        payload = torch.ones(8) * value
+        return wrapper.activate(
+            [
+                Signal(
+                    id=sig_id,
+                    source_module=0,
+                    source_socket="interface",
+                    destination_module=wrapper.id,
+                    destination_socket="interface",
+                    payload=payload,
+                    timestamp=0,
+                    causal_activation_id=None,
+                )
+            ],
+            ctx,
+        )
+
+    reqs1 = ping(0.5, 1)
+    reqs2 = ping(-0.25, 2)
+    assert reqs1 and reqs2
+    assert reqs1[0].destination_module == first.id
+    assert reqs2[0].destination_module == first.id
+    assert float(reqs1[0].payload[0]) == pytest.approx(0.5)
+    assert float(reqs2[0].payload[0]) == pytest.approx(-0.25)
+    assert wrapper.pc == 0
+
+
+def test_create_rejects_oversized_n_without_allocating():
+    import kernel.kernel as kmod
+
+    calls: list[int] = []
+    orig = kmod.NeuralSphere.__init__
+
+    def guarded(self, *args, **kwargs):
+        n = args[2] if len(args) > 2 else kwargs.get("n_points")
+        calls.append(int(n))
+        if int(n) > 10_000:
+            raise AssertionError(f"must not allocate n_points={n}")
+        return orig(self, *args, **kwargs)
+
+    kmod.NeuralSphere.__init__ = guarded
+    try:
+        org = _wb_org(workbench_create=True, workbench_resize=True)
+        seed_n = len(calls)
+        for n in (100_000, 2_000_000_000):
+            result = org.kernel.submit_workbench(
+                Instruction(Opcode.CREATE, (TYPE_SPHERE, n, FIELD_MIDDLE))
             )
-        ],
-        ctx,
+            assert result.ok is False, result.detail
+            assert "max_module_points" in result.detail
+        assert len(calls) == seed_n
+        made = org.kernel.submit_workbench(
+            Instruction(Opcode.CREATE, (TYPE_SPHERE, 8, FIELD_MIDDLE))
+        )
+        assert made.ok, made.detail
+        resized = org.kernel.submit_workbench(
+            Instruction(Opcode.RESIZE, (made.created_id, 100_000))
+        )
+        assert resized.ok is False
+        assert "max_module_points" in resized.detail
+    finally:
+        kmod.NeuralSphere.__init__ = orig
+
+
+def test_oversized_blob_is_rejected():
+    from substrate.binary_vm import MAX_BLOB_BYTES
+
+    org = _wb_org(workbench_create=True)
+    blob = b"\x0a\x00" * (MAX_BLOB_BYTES + 8)
+    results = org.kernel.workbench.execute_blob(blob)
+    assert results
+    assert results[0].ok is False
+    assert "MAX_BLOB" in results[0].detail or "blob" in results[0].detail.lower()
+
+
+def test_halt_restarts_procedure_delay_keeps_pc():
+    halt_prog = encode_program(
+        [
+            Instruction(Opcode.EMIT, (0, 0, 4)),
+            Instruction(Opcode.HALT, ()),
+        ]
     )
-    assert reqs
-    assert reqs[0].destination_module == first.id
-    assert float(reqs[0].payload.abs().max()) > 0
+    delay_prog = encode_program(
+        [
+            Instruction(Opcode.DELAY, (3,)),
+            Instruction(Opcode.HALT, ()),
+        ]
+    )
+    halt = ProgramModule(
+        1, "H", 4, halt_prog, device=torch.device("cpu"), dtype=torch.float32
+    )
+    delay = ProgramModule(
+        2, "D", 4, delay_prog, device=torch.device("cpu"), dtype=torch.float32
+    )
+    ctx = ActivationContext(tick=0, dt=1, allowed_destinations=((9, "interface"),))
+    from kernel.signal import Signal
+
+    sig = Signal(
+        id=1,
+        source_module=0,
+        source_socket="interface",
+        destination_module=1,
+        destination_socket="interface",
+        payload=torch.ones(4),
+        timestamp=0,
+        causal_activation_id=None,
+    )
+    halt.activate([sig], ctx)
+    assert halt.pc == 0
+    delay.activate([sig], ctx)
+    assert delay.delay_remaining == 3
+    assert delay.pc == 1
 
 
 def test_strict_decode_still_roundtrips():

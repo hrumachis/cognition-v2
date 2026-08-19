@@ -19,6 +19,8 @@ from substrate.binary_vm import (
     TYPE_SPHERE,
     Instruction,
     Opcode,
+    MAX_BLOB_BYTES,
+    MAX_INSTRUCTIONS,
     decode_program,
     decode_weight,
     encode_program,
@@ -44,12 +46,26 @@ class Workbench:
         self._kernel = kernel
 
     def execute_blob(self, blob: bytes, requester_id: Optional[int] = None) -> List[WorkbenchResult]:
+        if len(blob) > MAX_BLOB_BYTES:
+            return [
+                WorkbenchResult(
+                    "DECODE", False, f"blob length {len(blob)} exceeds MAX_BLOB_BYTES {MAX_BLOB_BYTES}"
+                )
+            ]
         try:
             instructions = decode_program(blob, strict=False)
         except Exception as exc:  # noqa: BLE001
             return [WorkbenchResult("DECODE", False, f"malformed program: {exc}")]
         if not instructions:
             return [WorkbenchResult("DECODE", False, "empty or malformed program")]
+        if len(instructions) > MAX_INSTRUCTIONS:
+            return [
+                WorkbenchResult(
+                    "DECODE",
+                    False,
+                    f"{len(instructions)} instructions exceeds MAX_INSTRUCTIONS {MAX_INSTRUCTIONS}",
+                )
+            ]
         return [self.execute(inst, requester_id=requester_id) for inst in instructions]
 
     def execute(self, inst: Instruction, requester_id: Optional[int] = None) -> WorkbenchResult:
@@ -129,8 +145,7 @@ class Workbench:
                 raise PermissionDenied(
                     f"middle field is at its resource limit ({self._kernel.config.max_middle})"
                 )
-        if n_points <= 0:
-            raise PermissionDenied("n_points must be positive")
+        self._kernel._check_n_points(n_points)
         module = self._kernel.spawn_module(
             kind="program" if type_code == TYPE_PROGRAM else "sphere",
             n_points=n_points,
@@ -173,6 +188,7 @@ class Workbench:
     def _resize(self, args: tuple[int, ...]) -> WorkbenchResult:
         module = self._kernel.registry.get(int(args[0]))
         new_n = int(args[1])
+        self._kernel._check_n_points(new_n)
         self._kernel.permissions.check_resize(module)
         self._kernel.resize_module(module, new_n)
         return WorkbenchResult("RESIZE", True, f"{module.name} now n={new_n}")

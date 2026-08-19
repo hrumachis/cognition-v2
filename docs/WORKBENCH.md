@@ -40,6 +40,15 @@ identified by id.
 
 COMPOSE installs a program that copies incoming activation into memory
 and `EMIT`s to the first member, then chains remaining members when
-Topology A allows. It is a pipeline, not an empty wrapper.
+Topology A allows. `HALT` ends the activation and restarts at
+instruction 0 next time, so the wrapper is reusable. `DELAY` keeps its
+continuation PC.
 
-Self-construction flags stay off in v2-001 through v2-004.
+## Allocation bounds
+
+`max_module_points` (default 1000) is checked before CREATE/RESIZE
+allocation. Blobs larger than `MAX_BLOB_BYTES` (4096) or more than
+`MAX_INSTRUCTIONS` (64) are rejected as a unit.
+
+Self-construction flags stay off in v2-001 through v2-004. Phase 4 is
+not enabled.

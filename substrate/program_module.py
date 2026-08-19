@@ -94,6 +94,8 @@ class ProgramModule(Module):
             a = inst.args
 
             if op is Opcode.HALT:
+                # Event-driven: stop this activation; restart at 0 next time.
+                self.pc = 0
                 break
             elif op is Opcode.READ:
                 addr, reg = int(a[0]), int(a[1])
@@ -164,6 +166,8 @@ class ProgramModule(Module):
             else:
                 # Structural opcodes are meaningless inside a program module.
                 break
+        if self.delay_remaining == 0 and (self.pc < 0 or self.pc >= n_inst):
+            self.pc = 0
         self.H = self.memory[: self.n_points].detach().clone()
         return emitted
 

@@ -90,6 +90,8 @@ def encode_program(instructions: Sequence[Instruction]) -> bytes:
 
 
 MAX_ARGS = 32
+MAX_BLOB_BYTES = 4096
+MAX_INSTRUCTIONS = 64
 
 
 def decode_program(blob: bytes, *, strict: bool = False) -> List[Instruction]:
@@ -136,6 +138,10 @@ def decode_program(blob: bytes, *, strict: bool = False) -> List[Instruction]:
                 raise ValueError("truncated operand")
             break
         instructions.append(Instruction(op, tuple(args)))
+        if len(instructions) >= MAX_INSTRUCTIONS:
+            if strict and i < n:
+                raise ValueError(f"program exceeds MAX_INSTRUCTIONS {MAX_INSTRUCTIONS}")
+            break
     return instructions
 
 

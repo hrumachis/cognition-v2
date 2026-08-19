@@ -108,6 +108,7 @@ class Kernel:
         module_id: Optional[int] = None,
         program: bytes = b"",
     ) -> Module:
+        self._check_n_points(n_points)
         mid = module_id if module_id is not None else self.registry.allocate_id()
         if name is None:
             prefix = "Program" if kind == "program" else field.value.capitalize()
@@ -256,8 +257,7 @@ class Kernel:
 
     def resize_module(self, module: Module, new_n: int) -> None:
         self.permissions.check_resize(module)
-        if new_n <= 0:
-            raise PermissionDenied("n_points must be positive")
+        self._check_n_points(new_n)
         # Incident connections would break harmonic ratios; refuse if any exist.
         incident = [c for c in self.connections if module.id in (c.source_id, c.dest_id)]
         if incident:
@@ -301,6 +301,15 @@ class Kernel:
         module.grant(*external_names)
         for name in external_names:
             self.sockets.grant(module.id, name)
+
+    def _check_n_points(self, n_points: int) -> None:
+        if n_points <= 0:
+            raise PermissionDenied("n_points must be positive")
+        cap = int(self.config.max_module_points)
+        if n_points > cap:
+            raise PermissionDenied(
+                f"n_points {n_points} exceeds max_module_points {cap}"
+            )
 
     def _rebuild_indices(self) -> None:
         self._edges = defaultdict(list)

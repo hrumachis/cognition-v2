@@ -51,6 +51,7 @@ class OrganismConfig:
     meta_size: int = 100
     max_middle: int = 10
     max_modules: int = 48
+    max_module_points: int = 1000
     max_queue: int = 4096
     max_emissions_per_activation: int = 64
     emission_threshold: float = 1.0e-7
