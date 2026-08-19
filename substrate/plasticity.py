@@ -60,19 +60,7 @@ class LocalPlasticity:
         if not cfg.enabled:
             return
 
-        # Next-activation prediction. Uses the stored P_{t-1} and H_{t-1},
-        # scored against this activation's X_t. No invented target.
-        if (
-            cfg.lr_pred > 0
-            and prediction_due is not None
-            and prediction_state_due is not None
-            and actual is not None
-        ):
-            err = prediction_due - actual
-            if err.numel() == prediction_state_due.numel():
-                grad = torch.outer(err, prediction_state_due)
-                W_pred -= cfg.lr_pred * _clip(grad, cfg.max_delta)
-
+        # Retention first, while W_pred is still the matrix that formed P_{t-1}.
         # Per-point retention. Local: how H_{t-1} (built with r) affected
         # ||P_{t-1}-X_t||^2. Not a memory type and not a kernel reward.
         if (
@@ -90,6 +78,19 @@ class LocalPlasticity:
                 grad_r = dL_dH * (hprev_due - hhat_due)
                 r -= _clip(cfg.lr_r * grad_r, cfg.max_delta)
                 r.clamp_(0.0, 1.0)
+
+        # Next-activation prediction. Uses the stored P_{t-1} and H_{t-1},
+        # scored against this activation's X_t. No invented target.
+        if (
+            cfg.lr_pred > 0
+            and prediction_due is not None
+            and prediction_state_due is not None
+            and actual is not None
+        ):
+            err = prediction_due - actual
+            if err.numel() == prediction_state_due.numel():
+                grad = torch.outer(err, prediction_state_due)
+                W_pred -= cfg.lr_pred * _clip(grad, cfg.max_delta)
 
         if cfg.lr_recon > 0 and x_in is not None and x_in.numel() == W_x.shape[1]:
             recon = W_x @ H_pre

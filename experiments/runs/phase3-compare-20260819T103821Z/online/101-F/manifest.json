@@ -1,0 +1,15 @@
+{
+  "name": "p3-101-F",
+  "phase": 3,
+  "seed": 101,
+  "source_hash": "95b5930f71a74a1c9e072ce8b7b34ce07e433b128d12553d8e5da26c228c416f",
+  "protocol_hash": "e7e583526d2a819cc403c78f979483b664fb4f292e60b8bb2aeded9a1bc3b5f3",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "15fa6232b299ef629291392aed934ddf6367b18fe1cb6ed73b6ad1c9ea03336b",
+  "end_state_hash": "fda132adda6febc50668a9890099b1a3f52c6bf2c6c8dcba7329418a688f3327",
+  "end_trace_hash": "627854d947303d3c387fe24ae02dc5c8c6eaaf819c0f79d9e24eebf2c96f0035",
+  "clock": 769,
+  "created_utc": "2026-08-19T10:41:31.206184+00:00"
+}

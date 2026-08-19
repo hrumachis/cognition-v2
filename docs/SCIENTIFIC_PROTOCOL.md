@@ -59,8 +59,11 @@ No Hebbian / reconstruction / homeostasis / learned routing.
 `python main.py compare-phase3` runs matched F (frozen \(r=1-\lambda\))
 vs L (`lr_r=0.01`) on `multi_timescale` (lags 1/4/16 + noise).
 
-Online: L vs F mean Δ = −0.245, **0/10**. Output \(r\) polarizes high;
-middles do not specialize by timescale. See `docs/PHASE3_RESULTS.md`.
+Developmental-1 (periodic env) is frozen: L vs F Δ = −0.245, 0/10.
+Developmental-2 is delayed-copy \(A_t=u_t, B_t=u_{t-1}, C_t=u_{t-4},
+D_t=u_{t-16}\) with the retention gradient using \(W_{\mathrm{pred},t-1}\).
+`lr_r` stays `0.01`. Online L vs F mean Δ = −0.161, **2/10**; external
+0/10; T2 0/10. See `docs/PHASE3_RESULTS.md`.
 
 ## External measurements (not kernel rewards)
 

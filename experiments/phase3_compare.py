@@ -33,7 +33,7 @@ ARMS = (
     {"name": "F", "path": Path("experiments") / "v2-004-F.yaml", "lr_r": 0.0},
     {"name": "L", "path": Path("experiments") / "v2-004-L.yaml", "lr_r": LR_R},
 )
-TRANSFER_ENV = {"rotate": 1}
+TRANSFER_ENV = {"sequence_seed": 99}
 
 
 def run_comparison() -> int:
@@ -117,8 +117,8 @@ def run_comparison() -> int:
         "created_utc": datetime.now(timezone.utc).isoformat(),
         "question": "Can the organism learn what information should persist, and for how long?",
         "method": (
-            "matched F/L; same seed/weights/topology/stream/lr_pred; "
-            "L adapts per-point r from local prediction error; "
+            "matched F/L delayed-copy; same seed/weights/topology/stream/lr_pred; "
+            "L adapts per-point r from local prediction error using W_pred that formed P; "
             "transfer transplants W_pred and r into a fresh organism with learners off"
         ),
     }

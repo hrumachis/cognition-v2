@@ -1,4 +1,4 @@
-# Phase 3 arm F — fixed retention (r_i = 1-leak). Prediction-only otherwise.
+# Phase 3 arm F — fixed retention (r_i = 1-leak). Delayed-copy env.
 name: v2-004-F
 phase: 3
 seed: 42

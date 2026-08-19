@@ -1,4 +1,4 @@
-# Phase 3 arm L — learnable per-point retention. lr_pred stays 0.001.
+# Phase 3 arm L — learnable per-point retention. Delayed-copy env. lr_r stays 0.01.
 name: v2-004-L
 phase: 3
 seed: 42

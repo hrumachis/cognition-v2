@@ -1,12 +1,25 @@
-"""Independent lag channels in one observation vector.
+"""Delayed-copy channels in one unlabeled observation vector.
 
-Channel A — determined by t-1 (period 2)
-Channel B — determined by t-4
-Channel C — determined by t-16
-Channel D — unpredictable noise
+IID source u_t. Four slices, no channel labels:
 
-The organism is not told which slice is which. External scoring is
-next-observation MSE, overall and per channel. Not a kernel reward.
+    A_t = u_t
+    B_t = u_{t-1}
+    C_t = u_{t-4}
+    D_t = u_{t-16}
+
+Next-step consequences:
+
+    A_{t+1} = u_{t+1}     unpredictable from X_t
+    B_{t+1} = u_t = A_t   available in the current observation
+    C_{t+1} = u_{t-3}     needs a few steps of retained information
+    D_{t+1} = u_{t-15}    needs long persistence
+
+Current X_t cannot identify D_{t+1}. A feed-forward map from X_t is not
+enough. External scoring is next-observation MSE, overall and per channel.
+Not a kernel reward.
+
+Developmental-1 used repeating period-2/4/16 vectors; that family is
+kept as a frozen run, not this process.
 """
 
 from __future__ import annotations
@@ -18,7 +31,8 @@ import torch
 from environments.base import EnvEvent, Environment
 
 CHANNEL_NAMES = ("A", "B", "C", "D")
-CHANNEL_PERIODS = {"A": 2, "B": 4, "C": 16, "D": 0}
+CHANNEL_DELAYS = {"A": 0, "B": 1, "C": 4, "D": 16}
+MAX_DELAY = 16
 
 
 def channel_widths(n: int, n_ch: int = 4) -> List[int]:
@@ -52,49 +66,45 @@ class MultiTimescaleEnv(Environment):
         super().__init__(seed, input_size)
         self.length = int(length)
         self.sequence_seed = int(sequence_seed if sequence_seed is not None else seed)
+        # rotate is ignored: delayed-copy has no phase to shift.
         self.rotate = int(rotate)
         self.noise_seed = int(noise_seed if noise_seed is not None else seed + 17)
         self._slices = channel_slices(input_size)
-        self._cycles = self._make_cycles()
-        self._noise_gen = torch.Generator().manual_seed(self.noise_seed)
+        self._u_width = max(0, self._slices[0].stop - self._slices[0].start)
+        self._u: Dict[int, torch.Tensor] = {}
         self._obs_cache: Dict[int, torch.Tensor] = {}
         self._last_obs: Optional[torch.Tensor] = None
         self._last_index: int = -1
         self.prediction_se: list[float] = []
         self.channel_se: Dict[str, list[float]] = {name: [] for name in CHANNEL_NAMES}
+        self._fill_source()
 
-    def _make_cycles(self) -> Dict[str, torch.Tensor]:
+    def _fill_source(self) -> None:
         g = torch.Generator().manual_seed(self.sequence_seed)
-        cycles: Dict[str, torch.Tensor] = {}
-        for name in ("A", "B", "C"):
-            period = CHANNEL_PERIODS[name]
-            width = self._slices[CHANNEL_NAMES.index(name)].stop - self._slices[CHANNEL_NAMES.index(name)].start
-            if width <= 0:
-                cycles[name] = torch.zeros(period, 0)
-                continue
-            cycles[name] = torch.tanh(torch.randn(period, width, generator=g))
-        return cycles
+        self._u.clear()
+        if self._u_width <= 0:
+            return
+        for t in range(-MAX_DELAY, self.length + 2):
+            self._u[t] = torch.tanh(torch.randn(self._u_width, generator=g))
 
-    def _channel_at(self, name: str, t: int) -> torch.Tensor:
-        sl = self._slices[CHANNEL_NAMES.index(name)]
-        width = sl.stop - sl.start
-        if width <= 0:
-            return torch.zeros(0)
-        if name == "D":
-            return torch.tanh(torch.randn(width, generator=self._noise_gen))
-        period = CHANNEL_PERIODS[name]
-        idx = (t + self.rotate) % period
-        return self._cycles[name][idx]
+    def u_at(self, t: int) -> torch.Tensor:
+        if t not in self._u:
+            return torch.zeros(self._u_width)
+        return self._u[t]
 
     def _obs_at(self, t: int) -> torch.Tensor:
         if t in self._obs_cache:
             return self._obs_cache[t]
         vec = torch.zeros(self.input_size)
-        for name in CHANNEL_NAMES:
+        for name, delay in CHANNEL_DELAYS.items():
             sl = self._slices[CHANNEL_NAMES.index(name)]
-            part = self._channel_at(name, t)
-            if part.numel():
-                vec[sl] = part
+            width = sl.stop - sl.start
+            if width <= 0:
+                continue
+            src = self.u_at(t - delay)
+            n = min(width, src.numel())
+            if n:
+                vec[sl.start : sl.start + n] = src[:n]
         self._obs_cache[t] = vec
         return vec
 
@@ -104,7 +114,7 @@ class MultiTimescaleEnv(Environment):
         self.prediction_se.clear()
         for name in CHANNEL_NAMES:
             self.channel_se[name].clear()
-        self._noise_gen.manual_seed(self.noise_seed)
+        self._fill_source()
         self._obs_cache.clear()
         self._last_index = 0
         obs = self._obs_at(0)

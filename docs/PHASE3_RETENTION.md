@@ -31,8 +31,9 @@ Do not name those short-term or long-term memory.
 Initialize \(r_i = 1-\lambda\) so the fixed-leak mix is the special case.
 Local next-activation error \(\|P_{t-1}-X_t\|^2\) adapts \(r\) through
 \(\partial H / \partial r = H_{t-2}-\hat H_{t-1}\) and
-\(\partial L / \partial H = W_{\mathrm{pred}}^\top (P-X)\). Not a kernel
-reward.
+\(\partial L / \partial H = W_{\mathrm{pred},t-1}^\top (P-X)\). The
+retention step runs **before** the \(W_{\mathrm{pred}}\) update so the
+gradient uses the matrix that formed \(P_{t-1}\). Not a kernel reward.
 
 ## Arms
 
@@ -45,14 +46,17 @@ Same seed, weights, topology, stream, `lr_pred=0.001`, fixed routing.
 
 ## Environment
 
-`multi_timescale`: one observation, four unlabeled slices.
+`multi_timescale`: IID source \(u_t\), four unlabeled delayed copies.
 
-| channel | structure |
-| --- | --- |
-| A | period 2 (lag 1) |
-| B | period 4 |
-| C | period 16 |
-| D | i.i.d. noise |
+| channel | now | next-step needs |
+| --- | --- | --- |
+| A | \(u_t\) | \(u_{t+1}\) — unpredictable |
+| B | \(u_{t-1}\) | \(u_t=A_t\) — in current \(X_t\) |
+| C | \(u_{t-4}\) | \(u_{t-3}\) — short retained past |
+| D | \(u_{t-16}\) | \(u_{t-15}\) — long retained past |
+
+Developmental-1 used repeating period-2/4/16 vectors and is kept as a
+frozen run. That family does not require a 16-step memory horizon.
 
 ## Commands
 
@@ -65,7 +69,7 @@ pytest tests/test_phase3_retention.py
 
 ## Results
 
-See `docs/PHASE3_RESULTS.md`. Short version: L is worse than F 10/10
-(mean Δ −0.245). \(r\) moves, especially on Output (mean 0.86, 72% of
-units \(>0.8\)), but middles do not split into fast vs persistent roles.
-Do not tune `lr_r` to chase a sign flip.
+See `docs/PHASE3_RESULTS.md`. Developmental-1 (periodic) is frozen: L
+worse 10/10. Developmental-2 (delayed-copy, correct \(W_{\mathrm{pred}}\)
+order, `lr_r=0.01`): L worse 8/10 internal (mean Δ −0.161), 0/10
+external. Output still polarizes sticky. Do not tune `lr_r`.
