@@ -74,6 +74,9 @@ class OrganismState:
     sparse_index: int = 0
     sparse_choice_seq: int = 0
     substrate_revision: str = "local-sphere-v1"
+    sphere_geometry: str = "fibonacci-v1"
+    sphere_neighbors: int = 8
+    substrate_config_hash: str = ""
 
     def as_dict(self) -> Dict[str, Any]:
         return asdict(self)

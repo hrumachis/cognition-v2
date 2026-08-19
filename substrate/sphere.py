@@ -24,6 +24,21 @@ from substrate.sphere_geometry import (
 )
 
 
+def apply_local_gain_bound(
+    w_h_self: torch.Tensor,
+    W_h_local: torch.Tensor,
+    radius: float,
+) -> None:
+    """Substrate bound: per-point incoming |self| + |neighbors| ≤ radius."""
+    incoming = w_h_self.abs()
+    if W_h_local.ndim == 2 and W_h_local.shape[1] > 0:
+        incoming = incoming + W_h_local.abs().sum(dim=1)
+    factor = (float(radius) / incoming.clamp(min=1e-8)).clamp(max=1.0)
+    w_h_self.mul_(factor)
+    if W_h_local.ndim == 2 and W_h_local.shape[1] > 0:
+        W_h_local.mul_(factor.unsqueeze(1))
+
+
 def _init_local_recurrent(
     n: int,
     k: int,
@@ -35,14 +50,9 @@ def _init_local_recurrent(
     w_self = torch.randn(n, generator=generator, device=device, dtype=dtype) * 0.1
     if k <= 0:
         w_local = torch.zeros(n, 0, device=device, dtype=dtype)
-        incoming = w_self.abs()
     else:
         w_local = torch.randn(n, k, generator=generator, device=device, dtype=dtype) * 0.1
-        incoming = w_self.abs() + w_local.abs().sum(dim=1)
-    factor = torch.clamp(float(radius) / incoming.clamp(min=1e-8), max=1.0)
-    w_self = w_self * factor
-    if k > 0:
-        w_local = w_local * factor.unsqueeze(1)
+    apply_local_gain_bound(w_self, w_local, radius)
     return w_self, w_local
 
 
@@ -97,6 +107,7 @@ class NeuralSphere(Module):
         # so the fixed-leak formula is the special case r_i = 1-λ.
         self.r = torch.full((n_points,), 1.0 - leak, device=device, dtype=dtype)
         self.emission_threshold = emission_threshold
+        self.spectral_radius = float(spectral_radius)
         self.sphere_geometry = sphere_geometry
         self.sphere_neighbors = int(sphere_neighbors)
         coords, neighbors = build_geometry(n_points, self.sphere_neighbors, sphere_geometry)
@@ -161,6 +172,10 @@ class NeuralSphere(Module):
             self._pending_x = projected * self.port_gain
         else:
             self._pending_x = self._pending_x + projected * self.port_gain
+
+    def normalize_local_recurrence(self) -> None:
+        """Re-apply the local recurrent gain bound. Substrate physics, not a faculty."""
+        apply_local_gain_bound(self.w_h_self, self.W_h_local, self.spectral_radius)
 
     def neighbor_values(self, H: torch.Tensor) -> torch.Tensor:
         if self.k_neighbors <= 0:
@@ -393,6 +408,7 @@ class NeuralSphere(Module):
                 hprev_due=due_hprev,
                 hhat_due=due_hhat,
             )
+            self.normalize_local_recurrence()
         # Form P_t after any predictor update so the stored prediction uses
         # the current predictor, not a one-step-stale copy.
         self._open_prediction = self.form_prediction().detach().clone()

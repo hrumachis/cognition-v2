@@ -29,9 +29,14 @@ non-neighbor edge. Retention credit uses `scatter_add` over local
 prediction edges, not \(W_{\mathrm{pred}}^\top\).
 
 Incoming recurrent absolute weight per destination is bounded by
-`spectral_radius` (local gain bound, not a dense spectral radius).
+`spectral_radius` (local gain bound, not a dense spectral radius). The
+bound is re-applied after Hebbian or homeostatic updates.
 
-## Local-P0 gate
+Checkpoints store `substrate_revision`, `sphere_geometry`,
+`sphere_neighbors`, and `substrate_config_hash`. A K or geometry
+mismatch is `SubstrateMismatch`.
+
+## Local-P0 — FROZEN
 
 ```text
 determinism
@@ -41,10 +46,11 @@ multi-hop propagation
 harmonic inter-sphere transport (unchanged)
 checkpoint equivalence
 parameter count (no N×N trainable tensors)
-substrate revision mismatch refused
+substrate revision / K / geometry mismatch refused
+recurrent gain bound after plasticity
 ```
 
-`python -m pytest tests/test_local_sphere.py tests/test_phase0_determinism.py`
+`python -m pytest tests/test_local_sphere.py tests/test_phase0_determinism.py tests/test_phase0_persistence.py`
 
-If that passes, learning experiments restart from local prediction. Do
-not treat dense-sphere Phase-1 Δ as a local-sphere result.
+Learning experiments restart from local prediction. Do not treat
+dense-sphere Phase-1 Δ as a local-sphere result.

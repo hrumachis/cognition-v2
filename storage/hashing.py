@@ -176,6 +176,22 @@ def source_hash(root: Path | None = None) -> str:
     return hasher.hexdigest()
 
 
+def substrate_fingerprint(config: Any) -> dict:
+    """Construction fields that define local-sphere physics."""
+    return {
+        "substrate_revision": str(
+            getattr(config, "substrate_revision", "local-sphere-v1")
+        ),
+        "sphere_geometry": str(getattr(config, "sphere_geometry", "fibonacci-v1")),
+        "sphere_neighbors": int(getattr(config, "sphere_neighbors", 8)),
+    }
+
+
+def substrate_config_hash(config: Any) -> str:
+    blob = json.dumps(substrate_fingerprint(config), sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(blob).hexdigest()
+
+
 def protocol_hash(spec: dict) -> str:
     blob = json.dumps(spec, sort_keys=True, default=str, separators=(",", ":")).encode()
     return hashlib.sha256(blob).hexdigest()

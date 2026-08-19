@@ -163,10 +163,56 @@ def test_dense_checkpoint_is_rejected(tmp_path: Path):
         other.restore(ckpt)
 
 
+def test_checkpoint_rejects_neighbor_count_mismatch(tmp_path: Path):
+    live = Organism(tiny_config(6, sphere_neighbors=8))
+    ckpt = tmp_path / "k8.pt"
+    live.checkpoint(ckpt)
+    other = Organism(tiny_config(6, sphere_neighbors=4))
+    with pytest.raises(SubstrateMismatch):
+        other.restore(ckpt)
+
+
+def test_hebbian_cannot_exceed_recurrent_gain_bound():
+    from substrate.module import ActivationContext, PlasticityContext
+    from substrate.plasticity import LocalPlasticity, PlasticityConfig
+
+    sphere = _sphere(32, seed=1)
+    sphere.w_h_self.fill_(10.0)
+    sphere.W_h_local.fill_(10.0)
+    sphere.normalize_local_recurrence()
+    _assert_gain_bound(sphere)
+    sphere._plasticity = LocalPlasticity(
+        PlasticityConfig(
+            enabled=True,
+            lr_pred=0.0,
+            lr_hebb=1.0,
+            homeostatic_rate=0.5,
+            max_delta=1.0,
+        )
+    )
+    for _ in range(16):
+        x = torch.ones(sphere.n_points)
+        sphere.accumulate_input(x)
+        sphere.activate([], ActivationContext(tick=0, dt=1, allowed_destinations=()))
+        sphere.apply_plasticity(
+            PlasticityContext(
+                tick=0, dt=1, last_input=None, last_output=None, actual_next=None
+            )
+        )
+        _assert_gain_bound(sphere)
+
+
 def test_neighbors_do_not_include_self():
     sphere = _sphere(64, seed=0)
     for i in range(sphere.n_points):
         assert i not in set(sphere.neighbors[i].tolist())
+
+
+def _assert_gain_bound(sphere: NeuralSphere) -> None:
+    incoming = sphere.w_h_self.abs()
+    if sphere.k_neighbors > 0:
+        incoming = incoming + sphere.W_h_local.abs().sum(dim=1)
+    assert torch.all(incoming <= sphere.spectral_radius + 1e-5)
 
 
 def _two_hop_chain(sphere: NeuralSphere) -> tuple[int, int, int]:

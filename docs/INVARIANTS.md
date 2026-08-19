@@ -24,7 +24,7 @@ Duplicate `(source, dest, source_socket, dest_socket)` edges are refused.
 Malformed Workbench blobs must not raise into the scheduler.
 `CREATE`/`RESIZE` may not allocate above `max_module_points`.
 
-Sphere recurrence, input coupling, prediction, and external actuators are local or pointwise. A trainable sphere tensor may not be dense \(N\times N\). After one activation, a point at graph distance \(\ge 2\) cannot change from an impulse at \(A\). Plasticity may modify a neighbor edge; it may not invent a non-neighbor edge. Checkpoints carry `substrate_revision`; dense-sphere-v1 and local-sphere-v1 are incompatible.
+Sphere recurrence, input coupling, prediction, and external actuators are local or pointwise. A trainable sphere tensor may not be dense \(N\times N\). After one activation, a point at graph distance \(\ge 2\) cannot change from an impulse at \(A\). Plasticity may modify a neighbor edge; it may not invent a non-neighbor edge. Per-point recurrent gain \(\lvert w_{\mathrm{self}}\rvert+\sum_k\lvert w_k\rvert\le\) `spectral_radius` is substrate physics and is re-applied after recurrent-weight plasticity. Checkpoints carry `substrate_revision`, `sphere_geometry`, `sphere_neighbors`, and `substrate_config_hash`; a mismatch is refused. Dense-sphere-v1 and local-sphere-v1 are incompatible.
 
 ## Protected seed
 

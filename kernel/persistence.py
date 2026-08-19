@@ -16,6 +16,7 @@ from kernel.errors import SubstrateMismatch
 from kernel.permissions import Field, Origin
 from kernel.signal import Signal
 from kernel.sockets import Access
+from storage.hashing import substrate_config_hash, substrate_fingerprint
 from substrate.sphere_geometry import SUBSTRATE_DENSE_V1
 from storage.snapshots import read_snapshot, write_snapshot
 from storage.state import ConnectionState, ModuleState, OrganismState, SignalState
@@ -23,6 +24,40 @@ from substrate.connections import Connection, TopologyKind
 
 if TYPE_CHECKING:
     from kernel.kernel import Kernel
+
+
+def _check_substrate(kernel: Kernel, meta: Dict[str, Any]) -> None:
+    runtime = substrate_fingerprint(kernel.config)
+    saved_rev = str(meta.get("substrate_revision") or SUBSTRATE_DENSE_V1)
+    saved_geom = meta.get("sphere_geometry")
+    saved_k = meta.get("sphere_neighbors")
+    if saved_geom is None or saved_k is None:
+        if saved_rev == SUBSTRATE_DENSE_V1:
+            raise SubstrateMismatch(
+                f"checkpoint substrate = {saved_rev}\n"
+                f"runtime substrate    = {runtime['substrate_revision']}\n"
+                "incompatible checkpoint"
+            )
+        saved_geom = "fibonacci-v1"
+        saved_k = 8
+    saved = {
+        "substrate_revision": saved_rev,
+        "sphere_geometry": str(saved_geom),
+        "sphere_neighbors": int(saved_k),
+    }
+    if saved != runtime:
+        raise SubstrateMismatch(
+            f"checkpoint substrate = {saved}\n"
+            f"runtime substrate    = {runtime}\n"
+            "incompatible checkpoint"
+        )
+    saved_hash = meta.get("substrate_config_hash")
+    if saved_hash and saved_hash != substrate_config_hash(kernel.config):
+        raise SubstrateMismatch(
+            f"checkpoint substrate_config_hash = {saved_hash}\n"
+            f"runtime substrate_config_hash    = {substrate_config_hash(kernel.config)}\n"
+            "incompatible checkpoint"
+        )
 
 
 def dump_kernel(kernel: Kernel, path: Path) -> None:
@@ -115,6 +150,9 @@ def dump_kernel(kernel: Kernel, path: Path) -> None:
         sparse_index=int(getattr(kernel, "_sparse_index", 0)),
         sparse_choice_seq=int(getattr(kernel, "_sparse_choice_seq", 0)),
         substrate_revision=str(getattr(kernel.config, "substrate_revision", "local-sphere-v1")),
+        sphere_geometry=str(getattr(kernel.config, "sphere_geometry", "fibonacci-v1")),
+        sphere_neighbors=int(getattr(kernel.config, "sphere_neighbors", 8)),
+        substrate_config_hash=substrate_config_hash(kernel.config),
     )
     write_snapshot(path, state, tensors)
 
@@ -122,14 +160,7 @@ def dump_kernel(kernel: Kernel, path: Path) -> None:
 def load_into_kernel(kernel: Kernel, path: Path) -> None:
     """Restore a checkpoint into an already-constructed kernel of the same seed."""
     meta, tensors = read_snapshot(path)
-    saved_rev = str(meta.get("substrate_revision") or SUBSTRATE_DENSE_V1)
-    runtime_rev = str(getattr(kernel.config, "substrate_revision", "local-sphere-v1"))
-    if saved_rev != runtime_rev:
-        raise SubstrateMismatch(
-            f"checkpoint substrate = {saved_rev}\n"
-            f"runtime substrate    = {runtime_rev}\n"
-            "incompatible checkpoint"
-        )
+    _check_substrate(kernel, meta)
     kernel.scheduler.restore(int(meta["clock"]), [])
     kernel._signal_seq = int(meta["signal_seq"])
     kernel._activation_seq = int(meta.get("activation_seq", 1))
