@@ -73,6 +73,7 @@ class OrganismState:
     sparse_widths: List[int] = field(default_factory=list)
     sparse_index: int = 0
     sparse_choice_seq: int = 0
+    substrate_revision: str = "local-sphere-v1"
 
     def as_dict(self) -> Dict[str, Any]:
         return asdict(self)

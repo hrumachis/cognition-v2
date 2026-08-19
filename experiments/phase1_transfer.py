@@ -104,18 +104,23 @@ def run_transfer() -> int:
     return 0
 
 
-def extract_w_pred(organism: Organism) -> Dict[int, torch.Tensor]:
-    out: Dict[int, torch.Tensor] = {}
+def extract_w_pred(organism: Organism) -> Dict[int, Dict[str, torch.Tensor]]:
+    out: Dict[int, Dict[str, torch.Tensor]] = {}
     for module in organism.kernel.registry:
         if isinstance(module, NeuralSphere):
-            out[module.id] = module.W_pred.detach().clone()
+            out[module.id] = {
+                "self": module.w_pred_self.detach().clone(),
+                "local": module.W_pred_local.detach().clone(),
+            }
     return out
 
 
-def implant_w_pred(organism: Organism, weights: Dict[int, torch.Tensor]) -> None:
+def implant_w_pred(organism: Organism, weights: Dict[int, Dict[str, torch.Tensor]]) -> None:
     for module in organism.kernel.registry:
         if isinstance(module, NeuralSphere) and module.id in weights:
-            module.W_pred = weights[module.id].to(device=module.device, dtype=module.dtype).detach().clone()
+            packed = weights[module.id]
+            module.w_pred_self = packed["self"].to(device=module.device, dtype=module.dtype).detach().clone()
+            module.W_pred_local = packed["local"].to(device=module.device, dtype=module.dtype).detach().clone()
         plast = getattr(module, "_plasticity", None)
         if plast is not None:
             plast.config.enabled = False

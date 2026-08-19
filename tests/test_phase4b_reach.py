@@ -84,11 +84,11 @@ def test_defaults_leave_actuator_identity():
     org = Organism(tiny_config(3))
     out = org.output_module
     n = out.n_points
-    before = out.W_act[ENV_OUTPUT].detach().clone()
-    assert torch.allclose(before, torch.eye(n))
+    before = out.act_gain[ENV_OUTPUT].detach().clone()
+    assert torch.allclose(before, torch.ones(n))
     org.inject(torch.tensor([0.4, -0.2, 0.1, 0.0]))
     org.run_ticks(8)
-    assert torch.equal(out.W_act[ENV_OUTPUT], before)
+    assert torch.equal(out.act_gain[ENV_OUTPUT], before)
     assert out._plasticity.config.lr_goal_actuator == 0.0
     assert out._plasticity.config.actuator_exploration == 0.0
 
@@ -121,9 +121,9 @@ def test_saturated_outward_noise_is_not_credited():
     h = torch.tensor([1.0, 1.0, 0.0, 0.0])
     sphere._act_H = h
     sphere._act_eps = torch.zeros(4)
-    before = sphere.W_act[ENV_OUTPUT].detach().clone()
+    before = sphere.act_gain[ENV_OUTPUT].detach().clone()
     sphere.apply_actuator_progress(1.0)
-    assert torch.equal(sphere.W_act[ENV_OUTPUT], before)
+    assert torch.equal(sphere.act_gain[ENV_OUTPUT], before)
 
 
 def test_effective_eps_is_post_clamp_change():
@@ -151,7 +151,7 @@ def test_effective_eps_is_post_clamp_change():
     )
     sphere.ensure_actuator(ENV_OUTPUT)
     sphere.H = torch.tensor([1.0, -1.0, 0.2, 0.0])
-    base = torch.clamp(sphere.W_act[ENV_OUTPUT] @ sphere.H + sphere.b_act[ENV_OUTPUT], -1.0, 1.0)
+    base = torch.clamp(sphere.act_gain[ENV_OUTPUT] * sphere.H + sphere.act_bias[ENV_OUTPUT], -1.0, 1.0)
     y = sphere.payload_for(ENV_OUTPUT)
     assert torch.allclose(sphere._act_eps, y - base)
     assert float(y.abs().max()) <= 1.0 + 1e-6
@@ -219,13 +219,13 @@ def test_progress_update_changes_only_env_output_head():
     eps = torch.tensor([0.2, 0.0, 0.0, 0.0])
     sphere._act_H = h
     sphere._act_eps = eps
-    w_wb = sphere.W_act[KERNEL_WORKBENCH].detach().clone()
-    w_env = sphere.W_act[ENV_OUTPUT].detach().clone()
+    w_wb = sphere.act_gain[KERNEL_WORKBENCH].detach().clone()
+    w_env = sphere.act_gain[ENV_OUTPUT].detach().clone()
     sphere.apply_actuator_progress(1.0)
-    assert torch.equal(sphere.W_act[KERNEL_WORKBENCH], w_wb)
-    assert not torch.equal(sphere.W_act[ENV_OUTPUT], w_env)
+    assert torch.equal(sphere.act_gain[KERNEL_WORKBENCH], w_wb)
+    assert not torch.equal(sphere.act_gain[ENV_OUTPUT], w_env)
     # s>0 and ε[0]>0 should increase W[0,0] given H[0]=1.
-    assert float(sphere.W_act[ENV_OUTPUT][0, 0]) > float(w_env[0, 0])
+    assert float(sphere.act_gain[ENV_OUTPUT][0]) > float(w_env[0])
 
 
 def test_frozen_and_random_arms_do_not_update_w_act():
@@ -258,12 +258,12 @@ def test_frozen_and_random_arms_do_not_update_w_act():
     )
     env_f = ReachEnv(seed=4, input_size=4, length=6, max_step=0.1)
     env_r = ReachEnv(seed=4, input_size=4, length=6, max_step=0.1)
-    w_f = frozen.output_module.W_act[ENV_OUTPUT].detach().clone()
-    w_r = random.output_module.W_act[ENV_OUTPUT].detach().clone()
+    w_f = frozen.output_module.act_gain[ENV_OUTPUT].detach().clone()
+    w_r = random.output_module.act_gain[ENV_OUTPUT].detach().clone()
     simulate(frozen, env_f, ticks=6, inner=3)
     simulate(random, env_r, ticks=6, inner=3)
-    assert torch.equal(frozen.output_module.W_act[ENV_OUTPUT], w_f)
-    assert torch.equal(random.output_module.W_act[ENV_OUTPUT], w_r)
+    assert torch.equal(frozen.output_module.act_gain[ENV_OUTPUT], w_f)
+    assert torch.equal(random.output_module.act_gain[ENV_OUTPUT], w_r)
 
 
 def test_adaptive_arm_updates_w_act():
@@ -281,10 +281,10 @@ def test_adaptive_arm_updates_w_act():
             ),
         )
     )
-    before = org.output_module.W_act[ENV_OUTPUT].detach().clone()
+    before = org.output_module.act_gain[ENV_OUTPUT].detach().clone()
     env = ReachEnv(seed=5, input_size=4, length=12, max_step=0.1)
     simulate(org, env, ticks=12, inner=4)
-    after = org.output_module.W_act[ENV_OUTPUT]
+    after = org.output_module.act_gain[ENV_OUTPUT]
     assert not torch.equal(after, before)
 
 
@@ -426,8 +426,8 @@ def _direct_sphere(seed: int, lr: float, sigma: float) -> NeuralSphere:
     # rails. The sanity control keeps [pos, target] in H but starts from
     # a silent unsaturated head so credit can be nonzero.
     n = sphere.n_points
-    sphere.W_act[ENV_OUTPUT] = torch.zeros(n, n, dtype=sphere.dtype)
-    sphere.b_act[ENV_OUTPUT] = torch.zeros(n, dtype=sphere.dtype)
+    sphere.act_gain[ENV_OUTPUT] = torch.zeros(n, dtype=sphere.dtype)
+    sphere.act_bias[ENV_OUTPUT] = torch.zeros(n, dtype=sphere.dtype)
     return sphere
 
 
@@ -467,9 +467,9 @@ def test_direct_state_actuator_learns_to_reach():
     length = 4000
     env_a, sphere_a, diag_a = _run_direct_reach(seed=11, length=length, lr=0.001, sigma=0.05)
     env_r, sphere_r, diag_r = _run_direct_reach(seed=11, length=length, lr=0.0, sigma=0.05)
-    zeros = torch.zeros(4, 4)
-    assert not torch.allclose(sphere_a.W_act[ENV_OUTPUT], zeros, atol=1e-8)
-    assert torch.allclose(sphere_r.W_act[ENV_OUTPUT], zeros)
+    zeros = torch.zeros(4)
+    assert not torch.allclose(sphere_a.act_gain[ENV_OUTPUT], zeros, atol=1e-8)
+    assert torch.allclose(sphere_r.act_gain[ENV_OUTPUT], zeros)
     assert diag_a["sat_frac"] < 0.5
     assert diag_a["zero_frac"] < 0.5
     metrics_a = env_a.metrics()

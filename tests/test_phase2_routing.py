@@ -195,9 +195,16 @@ def test_matched_arms_share_initial_sphere_weights():
     r = _routed(7, "state")
     p = _routed(7, "prediction")
     for name in ("Input", "Output", "Middle-0", "Middle-2", "Core-0"):
-        assert torch.equal(f.kernel.registry.require(name).W_h, r.kernel.registry.require(name).W_h)
-        assert torch.equal(f.kernel.registry.require(name).W_h, p.kernel.registry.require(name).W_h)
-        assert torch.equal(f.kernel.registry.require(name).W_pred, r.kernel.registry.require(name).W_pred)
+        assert torch.equal(
+            f.kernel.registry.require(name).w_h_self, r.kernel.registry.require(name).w_h_self
+        )
+        assert torch.equal(
+            f.kernel.registry.require(name).w_h_self, p.kernel.registry.require(name).w_h_self
+        )
+        assert torch.equal(
+            f.kernel.registry.require(name).w_pred_self,
+            r.kernel.registry.require(name).w_pred_self,
+        )
     assert f.output_module.W_r is None
     assert r.output_module.W_r is None
     assert p.output_module.W_r is None
@@ -264,11 +271,11 @@ def test_routing_update_does_not_change_w_pred():
     org = _routed(2, "prediction")
     out = org.output_module
     _drive(org, ticks=6)
-    before = out.W_pred.detach().clone()
+    before = out.w_pred_self.detach().clone()
     mse = out._last_prediction_mse
     assert mse is not None
     out.apply_routing_update(float(mse), org.config.routing.lr_route)
-    assert torch.equal(out.W_pred, before)
+    assert torch.equal(out.w_pred_self, before)
 
 
 def test_learned_routing_is_not_a_kernel_reward():

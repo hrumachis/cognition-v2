@@ -25,6 +25,12 @@ Enable one mechanism at a time. Otherwise a behavior change cannot be attributed
 
 Phase 0 must pass before any later phase is scientifically meaningful.
 
+Dense internal matrices ended at `7b41e648`. The local-sphere substrate
+(`docs/LOCAL_SPHERE.md`) is a new physics. Do not treat P1–P4B numbers
+from the dense lineage as local-sphere results. Re-establish Local-P0
+(locality, propagation, checkpoints, no \(N\times N\) tensors) before
+restarting learning experiments.
+
 `experiments/v2-001.yaml` is Phase 0. Phase 0 is frozen.
 
 Phase 1 enables **prediction-only** local plasticity

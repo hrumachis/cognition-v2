@@ -145,16 +145,17 @@ def extract_env_actuator(organism: Organism) -> Dict[str, torch.Tensor]:
     out = organism.output_module
     out.ensure_actuator(ENV_OUTPUT)
     return {
-        "W": out.W_act[ENV_OUTPUT].detach().clone(),
-        "b": out.b_act[ENV_OUTPUT].detach().clone(),
+        "gain": out.act_gain[ENV_OUTPUT].detach().clone(),
+        "b": out.act_bias[ENV_OUTPUT].detach().clone(),
     }
 
 
 def implant_env_actuator(organism: Organism, packed: Dict[str, torch.Tensor]) -> None:
     out = organism.output_module
     out.ensure_actuator(ENV_OUTPUT)
-    out.W_act[ENV_OUTPUT] = packed["W"].to(device=out.device, dtype=out.dtype).detach().clone()
-    out.b_act[ENV_OUTPUT] = packed["b"].to(device=out.device, dtype=out.dtype).detach().clone()
+    key = "gain" if "gain" in packed else "W"
+    out.act_gain[ENV_OUTPUT] = packed[key].to(device=out.device, dtype=out.dtype).detach().clone()
+    out.act_bias[ENV_OUTPUT] = packed["b"].to(device=out.device, dtype=out.dtype).detach().clone()
     for module in organism.kernel.registry:
         plast = getattr(module, "_plasticity", None)
         if plast is None:

@@ -37,3 +37,7 @@ class IsolationError(CognitionError):
 
 class ResourceLimit(CognitionError):
     """A hard resource bound (queue, modules, emissions) would be exceeded."""
+
+
+class SubstrateMismatch(CognitionError):
+    """Checkpoint substrate revision does not match the running kernel."""

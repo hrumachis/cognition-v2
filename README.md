@@ -90,3 +90,10 @@ claim is A>R. `lr_pred` still `0.001`. No GoalManager. Results:
 Signals route, spheres stay finite, modules cannot forge provenance or touch each other's state, harmonic fans are exact, the protected seed cannot be removed or rewired, checkpoints restore, and two identical seeds replay identical state and trace hashes.
 
 A run writes tracked artifacts under `experiments/runs/<id>/` (`manifest.json`, `protocol.yaml`, `report.json`, `metrics.csv`, `trace_summary.json`). Checkpoints stay in ignored `live/`. Pre-hardening artifacts live under `experiments/archive/`. Review notes live under `docs/reviews/`.
+
+Dense-sphere physics is frozen at `7b41e648` (`docs/DENSE_SPHERE.md`).
+Current runtime is local-sphere-v1 (`docs/LOCAL_SPHERE.md`): Fibonacci
+surface neighbors, pointwise input, local prediction. Inter-sphere
+harmonic mapping is unchanged. Do not load dense checkpoints into this
+runtime. Do not rerun P1–P4B until Local-P0 passes and a new baseline
+is taken.

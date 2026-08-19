@@ -7,6 +7,11 @@ from typing import Tuple
 
 from kernel.routing import RoutingConfig
 from substrate.plasticity import PlasticityConfig
+from substrate.sphere_geometry import (
+    DEFAULT_NEIGHBORS,
+    GEOMETRY_FIBONACCI_V1,
+    SUBSTRATE_LOCAL_V1,
+)
 
 
 @dataclass
@@ -59,6 +64,9 @@ class OrganismConfig:
     leak: float = 0.4
     spectral_radius: float = 0.9
     telemetry_period: int = 8
+    sphere_neighbors: int = DEFAULT_NEIGHBORS
+    sphere_geometry: str = GEOMETRY_FIBONACCI_V1
+    substrate_revision: str = SUBSTRATE_LOCAL_V1
     flags: FeatureFlags = field(default_factory=FeatureFlags)
     plasticity: PlasticityConfig = field(default_factory=PlasticityConfig)
     routing: RoutingConfig = field(default_factory=RoutingConfig)

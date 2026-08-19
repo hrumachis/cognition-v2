@@ -72,9 +72,9 @@ A sphere may propose `emit → env.output`; the socket layer decides whether tha
 
 ## Neural spheres
 
-A sphere is a bounded leaky-tanh recurrent module with \(N\) interface points, trainable \(W_h, W_x, W_{pred}, b\), a per-point retention vector \(r\in[0,1]\), and a port gain. Literal 3D geometry is not used. \(r_i=1-\lambda\) recovers the original scalar leak. Phase 3 may adapt \(r\) from local prediction error; that is not a Memory type.
+A sphere places \(N\) points on a unit sphere (`fibonacci-v1`). Each point has a self-weight and \(K=8\) nearest neighbors. Next state depends only on self, those neighbors, and that point's own incoming \(x\). Dense \(N\times N\) \(W_h,W_x,W_{pred}\) ended at commit `7b41e648` (`docs/DENSE_SPHERE.md`). Current revision is `local-sphere-v1` (`docs/LOCAL_SPHERE.md`). \(r_i=1-\lambda\) still recovers the scalar leak mix. Phase 3 may adapt \(r\) from local prediction error; that is not a Memory type.
 
-External emit sockets have independent heads \(Y_s=W_s H+b_s\), identity-initialized, so `env.output` and `kernel.workbench` need not share one serialization of \(H\). Internal destinations still emit \(H\). This is interface machinery, not a Strategy or Construction module. Phase 4B may add exploration on `env.output` only. Credit is \(\delta a=\mathrm{clamp}(a_{\mathrm{base}}+\varepsilon)-\mathrm{clamp}(a_{\mathrm{base}})\), not raw \(\varepsilon\). Defaults are off. There is no GoalManager.
+External emit sockets are pointwise: \(Y=\mathrm{clamp}(g\odot H+b)\), identity-initialized. Far-side information must propagate through the sphere. Internal destinations still emit \(H\). Phase 4B may add exploration on `env.output` only. Credit is \(\delta a=\mathrm{clamp}(a_{\mathrm{base}}+\varepsilon)-\mathrm{clamp}(a_{\mathrm{base}})\). Defaults are off. There is no GoalManager.
 
 Output, when learned routing is on, also has \(W_r, b_r\): one score per outgoing internal edge from \([H;P]\), not from \(H[:k]\). Phase 0/1 keep fixed flood. Only Output routes in Phase 2.
 

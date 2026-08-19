@@ -12,9 +12,11 @@ from typing import TYPE_CHECKING, Any, Dict
 
 import torch
 
+from kernel.errors import SubstrateMismatch
 from kernel.permissions import Field, Origin
 from kernel.signal import Signal
 from kernel.sockets import Access
+from substrate.sphere_geometry import SUBSTRATE_DENSE_V1
 from storage.snapshots import read_snapshot, write_snapshot
 from storage.state import ConnectionState, ModuleState, OrganismState, SignalState
 from substrate.connections import Connection, TopologyKind
@@ -90,7 +92,7 @@ def dump_kernel(kernel: Kernel, path: Path) -> None:
             )
         )
     state = OrganismState(
-        version=2,
+        version=3,
         clock=kernel.clock,
         signal_seq=kernel._signal_seq,
         activation_seq=kernel._activation_seq,
@@ -112,6 +114,7 @@ def dump_kernel(kernel: Kernel, path: Path) -> None:
         sparse_widths=list(getattr(kernel, "_sparse_widths", []) or []),
         sparse_index=int(getattr(kernel, "_sparse_index", 0)),
         sparse_choice_seq=int(getattr(kernel, "_sparse_choice_seq", 0)),
+        substrate_revision=str(getattr(kernel.config, "substrate_revision", "local-sphere-v1")),
     )
     write_snapshot(path, state, tensors)
 
@@ -119,6 +122,14 @@ def dump_kernel(kernel: Kernel, path: Path) -> None:
 def load_into_kernel(kernel: Kernel, path: Path) -> None:
     """Restore a checkpoint into an already-constructed kernel of the same seed."""
     meta, tensors = read_snapshot(path)
+    saved_rev = str(meta.get("substrate_revision") or SUBSTRATE_DENSE_V1)
+    runtime_rev = str(getattr(kernel.config, "substrate_revision", "local-sphere-v1"))
+    if saved_rev != runtime_rev:
+        raise SubstrateMismatch(
+            f"checkpoint substrate = {saved_rev}\n"
+            f"runtime substrate    = {runtime_rev}\n"
+            "incompatible checkpoint"
+        )
     kernel.scheduler.restore(int(meta["clock"]), [])
     kernel._signal_seq = int(meta["signal_seq"])
     kernel._activation_seq = int(meta.get("activation_seq", 1))

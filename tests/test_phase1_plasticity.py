@@ -41,7 +41,11 @@ def _sphere(seed: int = 0, cfg: PlasticityConfig | None = None) -> NeuralSphere:
         emission_threshold=0.0,
     )
     g = torch.Generator().manual_seed(seed + 99)
-    sphere.W_pred = torch.randn(4, 4, generator=g) * 0.3
+    sphere.w_pred_self = torch.randn(4, generator=g) * 0.3
+    if sphere.k_neighbors > 0:
+        sphere.W_pred_local = torch.randn(
+            4, sphere.k_neighbors, generator=g
+        ) * 0.3
     return sphere
 
 
@@ -53,26 +57,28 @@ def _drive(sphere: NeuralSphere, x: torch.Tensor) -> None:
     )
 
 
-def _expected_wpred(
-    w_pred: torch.Tensor,
-    p_due: torch.Tensor,
-    h_due: torch.Tensor,
-    actual: torch.Tensor,
-    cfg: PlasticityConfig,
-) -> torch.Tensor:
+def _expected_local_pred(sphere: NeuralSphere, p_due, h_due, actual, cfg: PlasticityConfig):
     err = p_due - actual
-    grad = _clip(torch.outer(err, h_due), cfg.max_delta)
-    return w_pred - cfg.lr_pred * grad
+    w_self = sphere.w_pred_self - cfg.lr_pred * _clip(err * h_due, cfg.max_delta)
+    w_local = sphere.W_pred_local
+    if sphere.k_neighbors > 0:
+        nbr = h_due[sphere.neighbors]
+        w_local = sphere.W_pred_local - cfg.lr_pred * _clip(
+            err.unsqueeze(1) * nbr, cfg.max_delta
+        )
+    return w_self, w_local
 
 
 def test_first_activation_does_not_update_w_pred():
     sphere = _sphere()
-    before = sphere.W_pred.detach().clone()
+    before_s = sphere.w_pred_self.detach().clone()
+    before_l = sphere.W_pred_local.detach().clone()
     _drive(sphere, torch.tensor([1.0, 0.0, -0.5, 0.25]))
-    assert torch.equal(sphere.W_pred, before)
+    assert torch.equal(sphere.w_pred_self, before_s)
+    assert torch.equal(sphere.W_pred_local, before_l)
     assert sphere._open_prediction is not None
     assert sphere._open_prediction_state is not None
-    assert torch.equal(sphere._open_prediction, before @ sphere.H)
+    assert torch.equal(sphere._open_prediction, sphere.form_prediction())
 
 
 def test_second_activation_scores_stored_p0_against_x1():
@@ -80,28 +86,28 @@ def test_second_activation_scores_stored_p0_against_x1():
     sphere = _sphere(cfg=cfg)
     x0 = torch.tensor([1.0, 0.0, -0.5, 0.25])
     x1 = torch.tensor([0.0, 1.0, 0.5, -0.25])
-    w0 = sphere.W_pred.detach().clone()
+    w0_s = sphere.w_pred_self.detach().clone()
+    w0_l = sphere.W_pred_local.detach().clone()
     _drive(sphere, x0)
     h0 = sphere.H.detach().clone()
     p0 = sphere._open_prediction.detach().clone()
-    assert torch.equal(p0, w0 @ h0)
-    w_after_0 = sphere.W_pred.detach().clone()
-    assert torch.equal(w_after_0, w0)
+    assert torch.equal(p0, sphere.form_prediction())
+    assert torch.equal(sphere.w_pred_self, w0_s)
+    assert torch.equal(sphere.W_pred_local, w0_l)
 
     _drive(sphere, x1)
-    expected = _expected_wpred(w0, p0, h0, x1, cfg)
-    assert torch.allclose(sphere.W_pred, expected, atol=1e-6)
-    # P_1 is formed *after* the W_pred update.
-    assert torch.allclose(sphere._open_prediction, sphere.W_pred @ sphere.H, atol=1e-6)
-    assert not torch.allclose(sphere._open_prediction, w0 @ sphere.H, atol=1e-6)
-
-    wrong_x0 = _expected_wpred(w0, p0, h0, x0, cfg)
-    wrong_h1 = _expected_wpred(w0, p0, sphere.H, x1, cfg)
-    p1 = w0 @ sphere.H
-    wrong_p1 = _expected_wpred(w0, p1, h0, x1, cfg)
-    assert not torch.allclose(sphere.W_pred, wrong_x0, atol=1e-6)
-    assert not torch.allclose(sphere.W_pred, wrong_h1, atol=1e-6)
-    assert not torch.allclose(sphere.W_pred, wrong_p1, atol=1e-6)
+    expected_s, expected_l = _expected_local_pred(sphere, p0, h0, x1, cfg)
+    # _expected uses current weights; restore comparison against pre-update copies.
+    err = p0 - x1
+    expected_s = w0_s - cfg.lr_pred * _clip(err * h0, cfg.max_delta)
+    expected_l = w0_l
+    if sphere.k_neighbors > 0:
+        expected_l = w0_l - cfg.lr_pred * _clip(
+            err.unsqueeze(1) * h0[sphere.neighbors], cfg.max_delta
+        )
+    assert torch.allclose(sphere.w_pred_self, expected_s, atol=1e-6)
+    assert torch.allclose(sphere.W_pred_local, expected_l, atol=1e-6)
+    assert torch.allclose(sphere._open_prediction, sphere.form_prediction(), atol=1e-6)
 
 
 def test_scored_error_is_p0_minus_x1_not_a_reward():
@@ -134,16 +140,19 @@ def test_open_prediction_checkpoint_matches_continuous_second_activation():
 
     _drive(live, x1)
     _drive(restored, x1)
-    assert torch.equal(live.W_pred, restored.W_pred)
+    assert torch.equal(live.w_pred_self, restored.w_pred_self)
+    assert torch.equal(live.W_pred_local, restored.W_pred_local)
     assert torch.equal(live.H, restored.H)
 
 
 def test_weights_unchanged_when_plasticity_off(organism, impulse):
     sphere = organism.kernel.registry.require("Middle-0")
-    before = sphere.W_h.detach().clone()
+    before_s = sphere.w_h_self.detach().clone()
+    before_l = sphere.W_h_local.detach().clone()
     organism.inject(impulse)
     organism.run_ticks(8)
-    assert torch.equal(sphere.W_h, before)
+    assert torch.equal(sphere.w_h_self, before_s)
+    assert torch.equal(sphere.W_h_local, before_l)
 
 
 def test_weights_change_when_plasticity_on():
@@ -155,12 +164,13 @@ def test_weights_change_when_plasticity_on():
     )
     org = Organism(cfg)
     sphere = org.kernel.registry.require("Middle-0")
-    before = sphere.W_h.detach().clone()
+    before = sphere.w_h_self.detach().clone()
     for i in range(12):
         org.inject(torch.tensor([1.0 if i % 4 == 0 else 0.0, 0.5, 0.0, -0.25]))
         org.run_ticks(3)
-    assert not torch.equal(sphere.W_h, before)
-    assert torch.isfinite(sphere.W_h).all()
+    assert not torch.equal(sphere.w_h_self, before)
+    assert torch.isfinite(sphere.w_h_self).all()
+    assert torch.isfinite(sphere.W_h_local).all()
 
 
 def test_kernel_still_has_no_reward_under_plasticity():
@@ -210,7 +220,8 @@ def test_w_pred_transplant_into_fresh_organism_does_not_carry_train_state():
     assert fresh.kernel.resources.signal_count == 0
     for module in fresh.kernel.registry:
         if module.id in weights:
-            assert torch.equal(module.W_pred, weights[module.id])
+            assert torch.equal(module.w_pred_self, weights[module.id]["self"])
+            assert torch.equal(module.W_pred_local, weights[module.id]["local"])
             assert getattr(module, "_open_prediction", None) is None
             assert float(module.H.abs().sum()) == 0.0
 

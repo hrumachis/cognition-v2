@@ -1,8 +1,9 @@
-"""Neural sphere: a bounded recurrent module with an interface surface.
+"""Neural sphere: bounded module with local surface physics.
 
-'Spherical' means (1) bounded module, (2) interface points, (3) recurrent
-internal computation, (4) structured inter-sphere projections. Literal 3D
-geometry is not required and is deferred.
+Points sit on a unit sphere. Each point's next state depends on itself,
+its K nearest neighbors, and its own incoming x. Distant points are not
+in that equation. Information crosses the sphere only by multi-hop
+propagation.
 """
 
 from __future__ import annotations
@@ -14,23 +15,35 @@ import torch
 from kernel.permissions import Field, Origin
 from kernel.signal import EmissionRequest, Signal, payload_is_safe
 from kernel.sockets import ENV_OUTPUT, SOCKET_ACCESS, Access
-from substrate.plasticity import LocalPlasticity, PlasticityConfig, _clip
 from substrate.module import ActivationContext, Module, PlasticityContext
+from substrate.plasticity import LocalPlasticity, PlasticityConfig, _clip
+from substrate.sphere_geometry import (
+    DEFAULT_NEIGHBORS,
+    GEOMETRY_FIBONACCI_V1,
+    build_geometry,
+)
 
 
-def _spectral_scale(
-    w: torch.Tensor, radius: float, generator: torch.Generator
-) -> torch.Tensor:
-    # Random Gaussian, then scale so the largest |eigenvalue| equals radius.
-    n = w.shape[0]
-    drawn = torch.randn(n, n, generator=generator, device=w.device, dtype=w.dtype)
-    # Symmetric part is enough for a well-defined real spectrum and is
-    # cheaper/more stable than a full eigendecomposition of a non-symmetric draw.
-    w.copy_(0.5 * (drawn + drawn.T))
-    eig = torch.linalg.eigvalsh(w)
-    spec = eig.abs().max().clamp(min=1e-8)
-    w.mul_(radius / spec)
-    return w
+def _init_local_recurrent(
+    n: int,
+    k: int,
+    radius: float,
+    generator: torch.Generator,
+    device: torch.device,
+    dtype: torch.dtype,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    w_self = torch.randn(n, generator=generator, device=device, dtype=dtype) * 0.1
+    if k <= 0:
+        w_local = torch.zeros(n, 0, device=device, dtype=dtype)
+        incoming = w_self.abs()
+    else:
+        w_local = torch.randn(n, k, generator=generator, device=device, dtype=dtype) * 0.1
+        incoming = w_self.abs() + w_local.abs().sum(dim=1)
+    factor = torch.clamp(float(radius) / incoming.clamp(min=1e-8), max=1.0)
+    w_self = w_self * factor
+    if k > 0:
+        w_local = w_local * factor.unsqueeze(1)
+    return w_self, w_local
 
 
 def _channel_mse(due: torch.Tensor, actual: torch.Tensor, n_ch: int = 4) -> list[float] | None:
@@ -65,6 +78,8 @@ class NeuralSphere(Module):
         emission_threshold: float = 1.0e-4,
         generator: torch.Generator,
         plasticity: PlasticityConfig | None = None,
+        sphere_neighbors: int = DEFAULT_NEIGHBORS,
+        sphere_geometry: str = GEOMETRY_FIBONACCI_V1,
     ) -> None:
         super().__init__(
             module_id,
@@ -82,24 +97,34 @@ class NeuralSphere(Module):
         # so the fixed-leak formula is the special case r_i = 1-λ.
         self.r = torch.full((n_points,), 1.0 - leak, device=device, dtype=dtype)
         self.emission_threshold = emission_threshold
-        self.W_h = torch.empty(n_points, n_points, device=device, dtype=dtype)
-        _spectral_scale(self.W_h, spectral_radius, generator)
-        g = 0.5 / (n_points ** 0.5)
-        self.W_x = torch.randn(
-            n_points, n_points, generator=generator, device=device, dtype=dtype
-        ) * g
-        self.W_pred = torch.zeros(n_points, n_points, device=device, dtype=dtype)
+        self.sphere_geometry = sphere_geometry
+        self.sphere_neighbors = int(sphere_neighbors)
+        coords, neighbors = build_geometry(n_points, self.sphere_neighbors, sphere_geometry)
+        self.coords = coords.to(device=device, dtype=dtype)
+        self.neighbors = neighbors.to(device=device)
+        self.k_neighbors = int(self.neighbors.shape[1])
+        self.w_h_self, self.W_h_local = _init_local_recurrent(
+            n_points,
+            self.k_neighbors,
+            spectral_radius,
+            generator,
+            device,
+            dtype,
+        )
+        self.w_x = torch.ones(n_points, device=device, dtype=dtype)
+        self.w_pred_self = torch.zeros(n_points, device=device, dtype=dtype)
+        self.W_pred_local = torch.zeros(
+            n_points, self.k_neighbors, device=device, dtype=dtype
+        )
         self.b = torch.zeros(n_points, device=device, dtype=dtype)
         self.port_gain = torch.ones(n_points, device=device, dtype=dtype)
         self._plasticity = LocalPlasticity(plasticity or PlasticityConfig())
         self.is_router = False
         self.W_r: torch.Tensor | None = None
         self.b_r: torch.Tensor | None = None
-        # Independent emit heads Y_s = W_s H + b_s, identity-initialized.
-        # Not a construction faculty: different actuators may project H
-        # differently. Internal destinations still emit H.
-        self.W_act: Dict[str, torch.Tensor] = {}
-        self.b_act: Dict[str, torch.Tensor] = {}
+        # Pointwise external actuators. Far-side information must propagate.
+        self.act_gain: Dict[str, torch.Tensor] = {}
+        self.act_bias: Dict[str, torch.Tensor] = {}
         self._act_seed = int(generator.initial_seed())
         self._act_seq = 0
         self._act_H: torch.Tensor | None = None
@@ -137,8 +162,32 @@ class NeuralSphere(Module):
         else:
             self._pending_x = self._pending_x + projected * self.port_gain
 
+    def neighbor_values(self, H: torch.Tensor) -> torch.Tensor:
+        if self.k_neighbors <= 0:
+            return H.new_zeros(H.shape[0], 0)
+        return H[self.neighbors]
+
+    def one_hop_from(self, src: int) -> set[int]:
+        """Points whose next pre-activation can read H[src]."""
+        reached = {int(src)}
+        if self.k_neighbors > 0:
+            mask = self.neighbors == int(src)
+            ids = mask.any(dim=1).nonzero(as_tuple=False).view(-1).tolist()
+            reached.update(int(i) for i in ids)
+        return reached
+
+    def form_prediction(self, H: torch.Tensor | None = None) -> torch.Tensor:
+        state = self.H if H is None else H
+        acc = torch.zeros_like(state)
+        if self.k_neighbors > 0:
+            acc = (self.W_pred_local * self.neighbor_values(state)).sum(dim=1)
+        return self.w_pred_self * state + acc
+
     def dynamics(self, x: torch.Tensor) -> torch.Tensor:
-        pre = self.W_h @ self.H + self.W_x @ x + self.b
+        rec = self.w_h_self * self.H
+        if self.k_neighbors > 0:
+            rec = rec + (self.W_h_local * self.neighbor_values(self.H)).sum(dim=1)
+        pre = rec + self.w_x * x + self.b
         pre = torch.clamp(pre, -20.0, 20.0)
         h_new = torch.tanh(pre)
         self._last_hhat = h_new.detach().clone()
@@ -211,26 +260,21 @@ class NeuralSphere(Module):
         return requests
 
     def ensure_actuator(self, socket_name: str) -> None:
-        """Identity-init an independent emit head for an external socket."""
+        """Pointwise identity-init: Y = clamp(gain * H + bias)."""
         n = self.n_points
-        existing = self.W_act.get(socket_name)
-        if existing is not None and tuple(existing.shape) == (n, n):
-            if socket_name in self.b_act and self.b_act[socket_name].numel() == n:
+        existing = self.act_gain.get(socket_name)
+        if existing is not None and existing.numel() == n:
+            if socket_name in self.act_bias and self.act_bias[socket_name].numel() == n:
                 return
-        self.W_act[socket_name] = torch.eye(n, device=self.device, dtype=self.dtype)
-        self.b_act[socket_name] = torch.zeros(n, device=self.device, dtype=self.dtype)
+        self.act_gain[socket_name] = torch.ones(n, device=self.device, dtype=self.dtype)
+        self.act_bias[socket_name] = torch.zeros(n, device=self.device, dtype=self.dtype)
 
     def payload_for(self, dest_socket: str) -> torch.Tensor:
-        """Y_s = clamp(W_s H + b_s) for emit sockets; H for internal dests.
-
-        env.output may add exploration and cache (H, effective δa) for a
-        later goal-relative update. Credit is the post-clamp change, not
-        the raw ε. Other emit sockets are unperturbed.
-        """
+        """Y = clamp(gain * H + bias) for emit sockets; H for internal dests."""
         legal = SOCKET_ACCESS.get(dest_socket)
         if legal is not None and Access.EMIT in legal:
             self.ensure_actuator(dest_socket)
-            y = self.W_act[dest_socket] @ self.H + self.b_act[dest_socket]
+            y = self.act_gain[dest_socket] * self.H + self.act_bias[dest_socket]
             if dest_socket == ENV_OUTPUT:
                 return self._explore_env_output(y)
             return torch.clamp(y, -1.0, 1.0).detach().clone()
@@ -298,15 +342,15 @@ class NeuralSphere(Module):
         if self._act_H is None or self._act_eps is None:
             return
         self.ensure_actuator(ENV_OUTPUT)
-        w = self.W_act[ENV_OUTPUT]
-        b = self.b_act[ENV_OUTPUT]
+        gain = self.act_gain[ENV_OUTPUT]
+        bias = self.act_bias[ENV_OUTPUT]
         h = self._act_H
         delta = self._act_eps
-        if h.numel() != w.shape[1] or delta.numel() != w.shape[0]:
+        if h.numel() != gain.numel() or delta.numel() != gain.numel():
             return
         s = float(progress)
-        w += eta * _clip(s * torch.outer(delta, h), cfg.max_delta)
-        b += eta * _clip(s * delta, cfg.max_delta)
+        gain += eta * _clip(s * delta * h, cfg.max_delta)
+        bias += eta * _clip(s * delta, cfg.max_delta)
 
     def apply_plasticity(self, ctx: PlasticityContext) -> None:
         del ctx
@@ -332,9 +376,12 @@ class NeuralSphere(Module):
                 padded[:n] = due_h[:n]
                 due_h = padded
             self._plasticity.update(
-                W_h=self.W_h,
-                W_x=self.W_x,
-                W_pred=self.W_pred,
+                w_h_self=self.w_h_self,
+                W_h_local=self.W_h_local,
+                w_x=self.w_x,
+                w_pred_self=self.w_pred_self,
+                W_pred_local=self.W_pred_local,
+                neighbors=self.neighbors,
                 b=self.b,
                 H_pre=self._last_H,
                 H_post=self.H,
@@ -346,9 +393,9 @@ class NeuralSphere(Module):
                 hprev_due=due_hprev,
                 hhat_due=due_hhat,
             )
-        # Form P_t after any W_pred update so the stored prediction uses
+        # Form P_t after any predictor update so the stored prediction uses
         # the current predictor, not a one-step-stale copy.
-        self._open_prediction = (self.W_pred @ self.H).detach().clone()
+        self._open_prediction = self.form_prediction().detach().clone()
         self._open_prediction_state = self.H.detach().clone()
         self._open_hprev = None if self._last_H is None else self._last_H.detach().clone()
         self._open_hhat = None if self._last_hhat is None else self._last_hhat.detach().clone()
@@ -448,9 +495,11 @@ class NeuralSphere(Module):
 
     def parameters(self) -> Dict[str, torch.Tensor]:
         params = {
-            "W_h": self.W_h,
-            "W_x": self.W_x,
-            "W_pred": self.W_pred,
+            "w_h_self": self.w_h_self,
+            "W_h_local": self.W_h_local,
+            "w_x": self.w_x,
+            "w_pred_self": self.w_pred_self,
+            "W_pred_local": self.W_pred_local,
             "b": self.b,
             "r": self.r,
             "port_gain": self.port_gain,
@@ -459,11 +508,11 @@ class NeuralSphere(Module):
             params["W_r"] = self.W_r
         if self.b_r is not None:
             params["b_r"] = self.b_r
-        for socket_name in sorted(self.W_act):
-            params[f"W_act:{socket_name}"] = self.W_act[socket_name]
-            bias = self.b_act.get(socket_name)
+        for socket_name in sorted(self.act_gain):
+            params[f"act_gain:{socket_name}"] = self.act_gain[socket_name]
+            bias = self.act_bias.get(socket_name)
             if bias is not None:
-                params[f"b_act:{socket_name}"] = bias
+                params[f"act_bias:{socket_name}"] = bias
         return params
 
     def state_tensors(self) -> Dict[str, torch.Tensor]:
@@ -504,17 +553,25 @@ class NeuralSphere(Module):
         act_seq = packed.pop("_act_seq", None)
         act_h = packed.pop("_act_H", None)
         act_eps = packed.pop("_act_eps", None)
-        act_keys = [key for key in packed if key.startswith("W_act:") or key.startswith("b_act:")]
+        act_keys = [
+            key
+            for key in packed
+            if key.startswith("act_gain:") or key.startswith("act_bias:")
+        ]
         for key in act_keys:
             value = packed.pop(key)
             socket_name = key.split(":", 1)[1]
             self.ensure_actuator(socket_name)
-            tensor = value.to(device=self.device, dtype=self.dtype)
-            if key.startswith("W_act:"):
-                if tuple(tensor.shape) == (self.n_points, self.n_points):
-                    self.W_act[socket_name] = tensor
-            elif tensor.numel() == self.n_points:
-                self.b_act[socket_name] = tensor.flatten()[: self.n_points]
+            tensor = value.to(device=self.device, dtype=self.dtype).flatten()
+            if tensor.numel() != self.n_points:
+                continue
+            if key.startswith("act_gain:"):
+                self.act_gain[socket_name] = tensor
+            else:
+                self.act_bias[socket_name] = tensor
+        packed.pop("W_h", None)
+        packed.pop("W_x", None)
+        packed.pop("W_pred", None)
         super().load_tensors(packed)
         if ema is not None:
             self._route_ema_l = float(torch.as_tensor(ema).reshape(-1)[0].item())

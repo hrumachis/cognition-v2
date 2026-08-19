@@ -148,6 +148,8 @@ class Kernel:
                 emission_threshold=self.config.emission_threshold,
                 generator=self.generator_for(mid),
                 plasticity=plasticity,
+                sphere_neighbors=self.config.sphere_neighbors,
+                sphere_geometry=self.config.sphere_geometry,
             )
             if name == "Output":
                 module.is_router = True
@@ -282,6 +284,8 @@ class Kernel:
                 emission_threshold=self.config.emission_threshold,
                 generator=gen,
                 plasticity=self.config.resolved_plasticity(),
+                sphere_neighbors=self.config.sphere_neighbors,
+                sphere_geometry=self.config.sphere_geometry,
             )
             replacement.capabilities = set(module.capabilities)
             self.registry._modules[module.id] = replacement

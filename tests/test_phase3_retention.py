@@ -103,8 +103,13 @@ def test_matched_arms_share_initial_r_and_weights():
     l = _organism(7, lr_r=0.01)
     for name in ("Input", "Output", "Middle-0", "Core-0"):
         assert torch.equal(f.kernel.registry.require(name).r, l.kernel.registry.require(name).r)
-        assert torch.equal(f.kernel.registry.require(name).W_h, l.kernel.registry.require(name).W_h)
-        assert torch.equal(f.kernel.registry.require(name).W_pred, l.kernel.registry.require(name).W_pred)
+        assert torch.equal(
+            f.kernel.registry.require(name).w_h_self, l.kernel.registry.require(name).w_h_self
+        )
+        assert torch.equal(
+            f.kernel.registry.require(name).w_pred_self,
+            l.kernel.registry.require(name).w_pred_self,
+        )
 
 
 def test_learnable_retention_twins_match():
@@ -159,7 +164,9 @@ def test_retention_update_does_not_change_w_pred_rule_when_lr_r_zero():
         emission_threshold=0.0,
     )
     g = torch.Generator().manual_seed(99)
-    sphere.W_pred = torch.randn(4, 4, generator=g) * 0.3
+    sphere.w_pred_self = torch.randn(4, generator=g) * 0.3
+    if sphere.k_neighbors > 0:
+        sphere.W_pred_local = torch.randn(4, sphere.k_neighbors, generator=g) * 0.3
     x0 = torch.tensor([1.0, 0.0, -0.5, 0.25])
     x1 = torch.tensor([0.0, 1.0, 0.5, -0.25])
 
@@ -170,14 +177,21 @@ def test_retention_update_does_not_change_w_pred_rule_when_lr_r_zero():
             PlasticityContext(tick=0, dt=1, last_input=None, last_output=None, actual_next=None)
         )
 
-    w0 = sphere.W_pred.detach().clone()
+    w0_s = sphere.w_pred_self.detach().clone()
+    w0_l = sphere.W_pred_local.detach().clone()
     drive(x0)
     h0 = sphere.H.detach().clone()
     p0 = sphere._open_prediction.detach().clone()
     drive(x1)
     err = p0 - x1
-    expected = w0 - cfg.lr_pred * _clip(torch.outer(err, h0), cfg.max_delta)
-    assert torch.allclose(sphere.W_pred, expected, atol=1e-6)
+    expected_s = w0_s - cfg.lr_pred * _clip(err * h0, cfg.max_delta)
+    expected_l = w0_l
+    if sphere.k_neighbors > 0:
+        expected_l = w0_l - cfg.lr_pred * _clip(
+            err.unsqueeze(1) * h0[sphere.neighbors], cfg.max_delta
+        )
+    assert torch.allclose(sphere.w_pred_self, expected_s, atol=1e-6)
+    assert torch.allclose(sphere.W_pred_local, expected_l, atol=1e-6)
 
 
 def test_no_memory_module_type():
@@ -267,7 +281,9 @@ def test_retention_gradient_uses_w_pred_before_predictor_update():
         emission_threshold=0.0,
     )
     g = torch.Generator().manual_seed(99)
-    sphere.W_pred = torch.randn(4, 4, generator=g) * 0.3
+    sphere.w_pred_self = torch.randn(4, generator=g) * 0.3
+    if sphere.k_neighbors > 0:
+        sphere.W_pred_local = torch.randn(4, sphere.k_neighbors, generator=g) * 0.3
     x0 = torch.tensor([1.0, 0.0, -0.5, 0.25])
     x1 = torch.tensor([0.0, 1.0, 0.5, -0.25])
 
@@ -279,7 +295,8 @@ def test_retention_gradient_uses_w_pred_before_predictor_update():
         )
 
     drive(x0)
-    w0 = sphere.W_pred.detach().clone()
+    w0_s = sphere.w_pred_self.detach().clone()
+    w0_l = sphere.W_pred_local.detach().clone()
     r0 = sphere.r.detach().clone()
     hprev = sphere._open_hprev.detach().clone()
     hhat = sphere._open_hhat.detach().clone()
@@ -287,12 +304,21 @@ def test_retention_gradient_uses_w_pred_before_predictor_update():
     h0 = sphere.H.detach().clone()
     drive(x1)
     err = p0 - x1
-    dL_dH = w0.T @ err
-    grad_r = dL_dH * (hprev - hhat)
+    dH = w0_s * err
+    if sphere.k_neighbors > 0:
+        dH = dH.clone()
+        dH.scatter_add_(0, sphere.neighbors.reshape(-1), (w0_l * err.unsqueeze(1)).reshape(-1))
+    grad_r = dH * (hprev - hhat)
     expected_r = torch.clamp(r0 - _clip(cfg.lr_r * grad_r, cfg.max_delta), 0.0, 1.0)
-    expected_w = w0 - cfg.lr_pred * _clip(torch.outer(err, h0), cfg.max_delta)
+    expected_s = w0_s - cfg.lr_pred * _clip(err * h0, cfg.max_delta)
+    expected_l = w0_l
+    if sphere.k_neighbors > 0:
+        expected_l = w0_l - cfg.lr_pred * _clip(
+            err.unsqueeze(1) * h0[sphere.neighbors], cfg.max_delta
+        )
     assert torch.allclose(sphere.r, expected_r, atol=1e-5)
-    assert torch.allclose(sphere.W_pred, expected_w, atol=1e-5)
+    assert torch.allclose(sphere.w_pred_self, expected_s, atol=1e-5)
+    assert torch.allclose(sphere.W_pred_local, expected_l, atol=1e-5)
 
 
 def test_multi_timescale_receive_matches_cached_next_obs():

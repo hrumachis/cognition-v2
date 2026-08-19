@@ -177,10 +177,10 @@ def test_external_actuators_are_independent_identity_heads():
     org = Organism(tiny_config(0))
     out = org.output_module
     n = out.n_points
-    assert ENV_OUTPUT in out.W_act
-    assert KERNEL_WORKBENCH in out.W_act
-    assert torch.allclose(out.W_act[ENV_OUTPUT], torch.eye(n))
-    assert torch.allclose(out.W_act[KERNEL_WORKBENCH], torch.eye(n))
+    assert ENV_OUTPUT in out.act_gain
+    assert KERNEL_WORKBENCH in out.act_gain
+    assert torch.allclose(out.act_gain[ENV_OUTPUT], torch.ones(n))
+    assert torch.allclose(out.act_gain[KERNEL_WORKBENCH], torch.ones(n))
     out.H = torch.tensor([0.5, -0.25, 0.1, 0.0], dtype=out.dtype)
     y_env = out.payload_for(ENV_OUTPUT)
     y_wb = out.payload_for(KERNEL_WORKBENCH)
@@ -188,7 +188,7 @@ def test_external_actuators_are_independent_identity_heads():
     assert torch.allclose(y_env, out.H)
     assert torch.allclose(y_wb, out.H)
     assert torch.allclose(y_internal, out.H)
-    out.W_act[KERNEL_WORKBENCH] = -torch.eye(n, dtype=out.dtype)
+    out.act_gain[KERNEL_WORKBENCH] = -torch.ones(n, dtype=out.dtype)
     y_wb2 = out.payload_for(KERNEL_WORKBENCH)
     y_env2 = out.payload_for(ENV_OUTPUT)
     assert torch.allclose(y_wb2, -out.H)
@@ -283,23 +283,23 @@ def test_workbench_result_twins_match(tmp_path: Path):
     for module in live.kernel.registry:
         other = restored.kernel.registry.require(module.name)
         assert torch.equal(module.H, other.H), module.name
-        if hasattr(module, "W_act"):
-            assert set(module.W_act) == set(other.W_act)
-            for socket_name, weight in module.W_act.items():
-                assert torch.equal(weight, other.W_act[socket_name])
+        if hasattr(module, "act_gain"):
+            assert set(module.act_gain) == set(other.act_gain)
+            for socket_name, weight in module.act_gain.items():
+                assert torch.equal(weight, other.act_gain[socket_name])
 
 
 def test_actuator_heads_survive_checkpoint(tmp_path: Path):
     live = Organism(tiny_config(5))
     out = live.output_module
     n = out.n_points
-    out.W_act[ENV_OUTPUT] = torch.eye(n) * 0.5
-    out.b_act[ENV_OUTPUT] = torch.ones(n) * 0.1
+    out.act_gain[ENV_OUTPUT] = torch.ones(n) * 0.5
+    out.act_bias[ENV_OUTPUT] = torch.ones(n) * 0.1
     ckpt = tmp_path / "act.pt"
     live.checkpoint(ckpt)
     restored = Organism(tiny_config(5))
     restored.restore(ckpt)
     other = restored.output_module
-    assert torch.allclose(other.W_act[ENV_OUTPUT], torch.eye(n) * 0.5)
-    assert torch.allclose(other.b_act[ENV_OUTPUT], torch.ones(n) * 0.1)
+    assert torch.allclose(other.act_gain[ENV_OUTPUT], torch.ones(n) * 0.5)
+    assert torch.allclose(other.act_bias[ENV_OUTPUT], torch.ones(n) * 0.1)
     assert complete_state_hash(live.kernel) == complete_state_hash(restored.kernel)
