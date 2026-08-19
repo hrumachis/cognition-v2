@@ -1,0 +1,25 @@
+[project]
+name = "cognition-v2"
+version = "0.2.0"
+description = "Minimal computational organism that can construct its own cognitive organization."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.1",
+    "numpy>=1.24",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4"]
+
+[project.scripts]
+cognition-v2 = "main:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+
+[tool.setuptools.packages.find]
+include = ["kernel*", "substrate*", "organism*", "environments*", "storage*"]

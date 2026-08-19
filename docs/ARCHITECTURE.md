@@ -1,0 +1,96 @@
+# Architecture
+
+`cognition-v2` is a minimal computational organism. The kernel is physics, not intelligence. Faculties such as logic, memory types, strategy, world models, personality, or goals are not built in. They are hypotheses about what might be observed later.
+
+An organism at time \(t\) is
+
+\[
+O_t = (M_t, E_t, Q_t, X_t)
+\]
+
+modules, connections, the pending signal queue, and external socket state.
+
+A module is
+
+\[
+M_i = (N_i, H_i, \Theta_i, P_i, F_i, U_i)
+\]
+
+If \(H_i\) or \(\Theta_i\) preserves information that changes future computation, that module functions as memory. There is no `ShortTermMemory` type.
+
+## Layout
+
+```
+kernel/         immutable physics
+substrate/      spheres, connections, plasticity, program VM
+organism/       seed topology, organism handle, telemetry view
+environments/   fact-producing interaction loops
+experiments/    YAML protocols and run artifacts
+storage/        traces and checkpoints
+tests/          Phase 0/1 mechanical checks
+```
+
+There is no `logic/`, `memory/`, `strategy/`, or `world_model/` package.
+
+## Kernel
+
+The kernel owns:
+
+- deterministic microtick scheduler
+- signal transport
+- timestamps and causal parent ids
+- authentic provenance (source/time are stamped, not supplied)
+- module identity (monotonic, never reused)
+- external socket permissions
+- module isolation (payloads are cloned at emission and at delivery)
+- resource accounting (facts, not a reward)
+- persistence / checkpoints
+- protected-module enforcement
+- numerical safety
+- Module Workbench execution
+
+It does not contain `reason`, `plan`, `remember`, `abstract`, `decide_strategy`, `world_model`, `goal`, or `emotion`.
+
+## Signals
+
+A signal is `{id, source_module, source_socket, destination_module, destination_socket, payload, timestamp, causal_parent}`.
+
+The emitting module owns payload, destination, whether to emit, and delay (≥ 1 tick). The kernel owns id, source, timestamp, and causal parent.
+
+Computation is not strictly feed-forward: a module may emit 0..n signals after an activation.
+
+## Sockets
+
+Internal sockets carry module↔module traffic. External sockets (`env.input`, `env.output`, `env.state`, `kernel.telemetry`, `kernel.resources`, `kernel.timing`, `kernel.workbench`) are capabilities the kernel grants. A sphere may propose `emit → env.output`; the socket layer decides whether that capability exists.
+
+## Neural spheres
+
+A sphere is a bounded leaky-tanh recurrent module with \(N\) interface points, trainable \(W_h, W_x, W_{pred}, b\), and a port gain. Literal 3D geometry is not used.
+
+## Topology A (harmonic)
+
+For connected sizes \(N_A, N_B\),
+
+\[
+r = \max(N_A, N_B) / \min(N_A, N_B) \in \{1,\ldots,10\}
+\]
+
+must be an integer. Direction, signed weight \(w \in [-1,1]\), and fan ratio are stored separately. \(A \to B\) and \(B \to A\) are independent edges.
+
+## Initial organism
+
+- Protected cores `Core-0..2` (100, or smaller in tests). Learnable weights; immutable topology and protection. No direct new attachments.
+- Bootstrap middles `Middle-0..3` (200, 200, 500, 500). 200↔500 is not Topology A, so those pairs meet only through cores.
+- Outer `Input`, `Output`, `Meta-0`. Output is a bootstrap router, not a permanent executive. Meta-0 listens to telemetry; it is not a `Self`.
+
+## Workbench
+
+Immutable. The organism may submit a small binary program (`CREATE CONNECT DISCONNECT CLONE RESIZE COMPOSE RETIRE FREEZE UNFREEZE INSPECT`). Each op is permission-checked and phase-flagged. Program modules execute a second, computational ISA (`READ WRITE ADD … EMIT CALL RETURN`).
+
+## Plasticity
+
+Local, multi-signal, optional. Prediction, reconstruction, Hebbian covariance, and homeostasis. No kernel utility scalar.
+
+## Runtime
+
+Event-driven on deterministic logical microticks. Pending signals are ordered by `(timestamp, id)`. New emissions are stamped at `current_tick + delay`. GPU is optional; CPU is the default.

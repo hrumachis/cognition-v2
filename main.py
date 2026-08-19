@@ -1,0 +1,176 @@
+"""cognition-v2 entry point.
+
+Usage:
+    python main.py run experiments/v2-001.yaml
+    python main.py run experiments/protocols/v2-002.yaml
+    python main.py validate
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict
+
+import torch
+import yaml
+
+from environments import make_environment
+from organism import FeatureFlags, Organism, OrganismConfig
+from substrate.plasticity import PlasticityConfig
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="cognition-v2")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    run_p = sub.add_parser("run", help="run an experiment protocol YAML")
+    run_p.add_argument("protocol", type=Path)
+    sub.add_parser("validate", help="run in-process Phase 0 substrate checks")
+    args = parser.parse_args(argv)
+    if args.cmd == "run":
+        return run_protocol(args.protocol)
+    if args.cmd == "validate":
+        return run_validate()
+    return 2
+
+
+def load_protocol(path: Path) -> Dict[str, Any]:
+    with Path(path).open("r", encoding="utf-8") as handle:
+        return yaml.safe_load(handle)
+
+
+def config_from_protocol(spec: Dict[str, Any]) -> OrganismConfig:
+    org = spec.get("organism") or {}
+    feat = spec.get("features") or {}
+    flags = FeatureFlags(
+        plasticity=bool(feat.get("plasticity", False)),
+        learned_routing=bool(feat.get("learned_routing", False)),
+        workbench_create=bool(feat.get("workbench_create", False)),
+        workbench_connect=bool(feat.get("workbench_connect", False)),
+        workbench_clone=bool(feat.get("workbench_clone", False)),
+        workbench_retire=bool(feat.get("workbench_retire", False)),
+        workbench_resize=bool(feat.get("workbench_resize", False)),
+        workbench_compose=bool(feat.get("workbench_compose", False)),
+        program_modules=bool(feat.get("program_modules", False)),
+    )
+    return OrganismConfig(
+        seed=int(spec.get("seed", 0)),
+        core_sizes=tuple(org.get("cores", (100, 100, 100))),
+        middle_sizes=tuple(org.get("middles", (200, 200, 500, 500))),
+        input_size=int(org.get("input_size", 100)),
+        output_size=int(org.get("output_size", 100)),
+        meta_size=int(org.get("meta_size", 100)),
+        max_middle=int(org.get("max_middle", 10)),
+        flags=flags,
+        plasticity=PlasticityConfig(enabled=flags.plasticity),
+    )
+
+
+def run_protocol(path: Path) -> int:
+    spec = load_protocol(path)
+    cfg = config_from_protocol(spec)
+    organism = Organism(cfg)
+    env_spec = dict(spec.get("environment") or {})
+    env_type = env_spec.pop("type", "signal_prediction")
+    env = make_environment(
+        env_type,
+        seed=int(spec.get("seed", 0)),
+        input_size=cfg.input_size,
+        **env_spec,
+    )
+    ticks = int(spec.get("ticks", 32))
+    inner = int(spec.get("inner_ticks", 6))
+    obs = env.reset()
+    organism.inject(obs)
+    for _ in range(ticks):
+        outputs = organism.step(inner_ticks=inner)
+        for payload in outputs:
+            env.receive(payload)
+        if env.done():
+            break
+        nxt = env.observe()
+        if nxt is None:
+            break
+        organism.inject(nxt)
+
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    name = spec.get("name", path.stem)
+    out_dir = Path("experiments") / "runs" / f"{name}-{stamp}"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    organism.checkpoint(out_dir / "checkpoint.pt")
+    report = {
+        "name": name,
+        "phase": spec.get("phase"),
+        "seed": cfg.seed,
+        "clock": organism.kernel.clock,
+        "metrics": env.metrics(),
+        "resources": organism.kernel.snapshot_resources().__dict__,
+        "modules": len(organism.kernel.registry),
+        "connections": len(organism.kernel.connections),
+        "trace_events": len(organism.kernel.traces.events),
+    }
+    (out_dir / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    print(json.dumps(report, indent=2))
+    print(f"wrote {out_dir}")
+    return 0
+
+
+def run_validate() -> int:
+    """Mechanical Phase 0 checks used when pytest is not being invoked."""
+    from kernel.errors import HarmonicViolation, ProtectedViolation
+    from organism.config import tiny_config
+    from substrate.binary_vm import Instruction, Opcode
+    from substrate.connections import harmonic_project, harmonic_ratio
+
+    failures: list[str] = []
+
+    def check(name: str, cond: bool, detail: str = "") -> None:
+        if not cond:
+            failures.append(f"{name}: {detail or 'failed'}")
+
+    # Harmonic fan.
+    src = torch.tensor([0.0, 1.0, 2.0, 3.0])
+    up = harmonic_project(src, 4, 8, 1.0)
+    check("fan-up", torch.equal(up, torch.tensor([0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0])))
+    down = harmonic_project(torch.tensor([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]), 8, 4, 1.0)
+    check("fan-down", torch.allclose(down, torch.tensor([0.5, 2.5, 4.5, 6.5])))
+    try:
+        harmonic_ratio(100, 350)
+        check("reject-350", False, "100↔350 should be illegal")
+    except HarmonicViolation:
+        check("reject-350", True)
+
+    # Determinism + routing + protected retire.
+    a = Organism(tiny_config(7))
+    b = Organism(tiny_config(7))
+    impulse = torch.tensor([1.0, 0.0, 0.0, 0.0])
+    a.inject(impulse)
+    b.inject(impulse)
+    a.run_ticks(8)
+    b.run_ticks(8)
+    check("determinism-traces", a.kernel.traces.fingerprint() == b.kernel.traces.fingerprint())
+    check("signals-moved", any(e.kind == "signal" for e in a.kernel.traces.events))
+    check("output-emitted", any(e.kind == "output" for e in a.kernel.traces.events))
+    core = a.kernel.registry.require("Core-0")
+    result = a.kernel.submit_workbench(Instruction(Opcode.RETIRE, (core.id,)))
+    check("protected-retire-blocked", result.ok is False)
+    try:
+        a.kernel.retire(core.id)
+        check("protected-direct-retire", False, "kernel.retire should refuse a core")
+    except (ProtectedViolation, Exception) as exc:
+        check("protected-direct-retire", "protected" in str(exc).lower() or type(exc).__name__ == "ProtectedViolation")
+
+    if failures:
+        print("VALIDATE FAILED")
+        for item in failures:
+            print(f"  - {item}")
+        return 1
+    print("Phase 0 substrate validation passed.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
