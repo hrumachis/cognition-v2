@@ -1,0 +1,12 @@
+{
+  "kind": "upgrade-arm",
+  "source_hash": "e21df95bce8bc6c6f489f17f016066b9555f211dfd31f8e138744d2f9a2260a2",
+  "protocol_hash": "356bbcadeaa26e8fd207b2e78091562096cb2b97c0c1aca49c8c7bc5bffdf8df",
+  "seed": 1,
+  "arm": "B",
+  "start_hash": "ee9ded3588d0e935b76b9691580e4c45ee56709ae74570d380ea9ebde882dee4",
+  "completed_step": 5000,
+  "target_ticks": 5000,
+  "inner_ticks": 6,
+  "substrate_config_hash": "21307e02dcc377a929c721da583c79cbd20c797bba80bb8b2b76ec5b1f1d072f"
+}
