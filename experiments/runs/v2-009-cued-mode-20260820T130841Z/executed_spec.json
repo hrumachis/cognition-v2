@@ -1,0 +1,49 @@
+{
+  "name": "v2-009-cued-mode",
+  "phase": "developmental",
+  "seed": 1,
+  "ticks": 300,
+  "inner_ticks": 6,
+  "organism": {
+    "cores": [
+      100,
+      100,
+      100
+    ],
+    "middles": [
+      200,
+      200,
+      500,
+      500
+    ],
+    "input_size": 100,
+    "output_size": 100,
+    "meta_size": 100,
+    "max_middle": 10
+  },
+  "features": {
+    "plasticity": true,
+    "learned_routing": false,
+    "workbench_create": false,
+    "radial_timescales": false,
+    "learnable_geometry": false
+  },
+  "plasticity": {
+    "lr_pred": 0.001,
+    "lr_r": 0,
+    "lr_recon": 0,
+    "lr_hebb": 0,
+    "homeostatic_rate": 0
+  },
+  "routing": {
+    "mode": "fixed"
+  },
+  "environment": {
+    "type": "cued_mode",
+    "hold_min": 13,
+    "hold_max": 31,
+    "period": 4,
+    "length": 1000
+  },
+  "ticks_yaml": 1000
+}
