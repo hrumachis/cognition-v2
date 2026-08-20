@@ -1,23 +1,17 @@
 # next.md
 
-The six engineering items from the prior review are done (`4e99ff6`).
-This file is no longer that review.
+The measurement patch (`53a3774`) is in. This file is no longer the
+old six-item review.
 
-**This patch:** measurement only. Architecture stays frozen.
+**This patch:** observability only. Architecture stays frozen.
 
-- `saturation_frac` per CORE/MIDDLE/OUTER (`|H_i| ≥ 0.99`)
-- impulse-decay probe after a run (plasticity/geometry frozen during the probe)
-- per-rebuild geometry churn \(T_t\), cumulative \(T_{0,t}\), concentration, displacement, neighbor cosine
-- B / R / G stay exclusive
-- leak and `lr_pred` are not tuned
+- `python main.py compare-upgrade --seeds 1,2,3 --ticks 5000`
+- `python main.py run … --live --every 50 --verbose`
+- Live monitor is host-only. `--live` must not change hashes.
+- Recommended *next experiment* is 3 × 5000 × (B,R,G), not 10 × 20k.
 
-**Scientific questions** (see `docs/UPGRADE_COMPARE.md`):
+**Not done in this patch:** no training or compare-upgrade run.
 
-- Does a heterogeneous timescale prior produce better useful computation *without* CORE saturation?
-- Does information later segregate by temporal scale? (not claimed yet)
-- Does surface geometry reorganize, churn, collapse, or simply not move?
-
-Different \(\tau\) by field is imposed by construction, not a discovery.
-
-**Not done in this patch:** the full 10-seed × 20k `compare-upgrade` run.
-Do not freeze Local-P2. Do not combine flags.
+Inspect R only with `saturation_frac` and impulse decay. Inspect G
+with per-rebuild churn/spread. Do not combine flags. Do not tune leak
+or `lr_pred`.

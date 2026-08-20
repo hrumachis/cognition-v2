@@ -25,6 +25,7 @@ python main.py compare-phase2
 python main.py compare-phase3
 python main.py compare-phase4
 python main.py compare-upgrade
+python main.py compare-upgrade --seeds 1,2,3 --ticks 5000 --live
 pytest
 ```
 
@@ -91,9 +92,12 @@ is not a numbered phase. Baseline vs radial-only vs geometry-only:
 
 ```bash
 python main.py compare-upgrade
+python main.py compare-upgrade --seeds 1,2,3 --ticks 5000 --live --every 50
 ```
 
 `lr_pred` still `0.001`. Do not enable both flags on one arm.
+`--live` is host instrumentation (`docs/LIVE_MONITOR.md`); it does not
+enter the organism. Development scale is 3×5000, not 10×20k.
 
 ## Phase 0 must pass first
 

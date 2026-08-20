@@ -154,6 +154,7 @@ def simulate_windowed(
     ticks: int,
     inner: int,
     on_step: Optional[Callable[[Organism, int], None]] = None,
+    live: Any = None,
 ) -> tuple[list[dict], list[Optional[float]]]:
     last_only = bool(getattr(env, "one_action_per_step", False))
     obs = env.reset()
@@ -165,8 +166,11 @@ def simulate_windowed(
     for step_i in range(ticks):
         outputs = organism.step(inner_ticks=inner)
         chosen = outputs[-1:] if last_only and outputs else outputs
+        last_events: list[Any] = []
+        last_output = chosen[-1] if chosen else None
         for payload in chosen:
             events = env.receive(payload)
+            last_events.extend(events)
             for event in events:
                 fact = getattr(event, "payload", None)
                 if fact is not None:
@@ -182,6 +186,16 @@ def simulate_windowed(
         metrics_rows.append(row)
         if on_step is not None:
             on_step(organism, step_i)
+        if live is not None:
+            live.maybe_emit(
+                organism,
+                env,
+                step=step_i,
+                ticks=ticks,
+                output=last_output,
+                events=last_events,
+                internal_mse=step_mse,
+            )
         if env.done():
             break
         nxt = env.observe()

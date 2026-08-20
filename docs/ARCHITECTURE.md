@@ -106,4 +106,4 @@ Local, multi-signal, optional. Prediction, per-point retention, reconstruction, 
 
 ## Runtime
 
-Event-driven on deterministic logical microticks. Pending signals are ordered by `(timestamp, id)`. New emissions are stamped at `current_tick + delay`. GPU is optional; CPU is the default.
+Event-driven on deterministic logical microticks. Pending signals are ordered by `(timestamp, id)`. New emissions are stamped at `current_tick + delay`. GPU is optional; CPU is the default. A host live monitor (`docs/LIVE_MONITOR.md`) may print status; the organism does not see it.

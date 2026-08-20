@@ -27,11 +27,12 @@ from storage.hashing import complete_state_hash, complete_trace_hash, protocol_h
 from substrate.plasticity import PlasticityConfig
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="cognition-v2")
     sub = parser.add_subparsers(dest="cmd", required=True)
     run_p = sub.add_parser("run", help="run an experiment protocol YAML")
     run_p.add_argument("protocol", type=Path)
+    _add_observe_flags(run_p)
     sub.add_parser("validate", help="run in-process Phase 0 substrate checks")
     sub.add_parser(
         "confirm-phase1",
@@ -61,13 +62,45 @@ def main(argv: list[str] | None = None) -> int:
         "confirm-local-p1",
         help="matched local-sphere P vs F prediction (lr_pred stays 0.001); windowed MSE + fresh-state transfer",
     )
-    sub.add_parser(
+    up = sub.add_parser(
         "compare-upgrade",
         help="matched B/R/G upgrade arms (baseline vs radial-only vs geometry-only); lr_pred stays 0.001",
     )
+    up.add_argument("--seeds", type=str, default=None, help="comma-separated seeds")
+    up.add_argument("--ticks", type=int, default=None, help="outer environment steps")
+    _add_observe_flags(up)
+    return parser
+
+
+def _add_observe_flags(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--live",
+        action="store_true",
+        help="human live monitor; does not enter the organism or change hashes",
+    )
+    parser.add_argument(
+        "--every",
+        type=int,
+        default=50,
+        help="live monitor period in environment steps (default 50)",
+    )
+    parser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="deeper live diagnostics (activation bars)",
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
     args = parser.parse_args(argv)
     if args.cmd == "run":
-        return run_protocol(args.protocol)
+        return run_protocol(
+            args.protocol,
+            live=bool(args.live),
+            every=int(args.every),
+            verbose=bool(args.verbose),
+        )
     if args.cmd == "validate":
         return run_validate()
     if args.cmd == "confirm-phase1":
@@ -99,9 +132,17 @@ def main(argv: list[str] | None = None) -> int:
 
         return run_confirmation()
     if args.cmd == "compare-upgrade":
+        from experiments.live_monitor import parse_seed_list
         from experiments.upgrade_compare import run_comparison
 
-        return run_comparison()
+        seeds = parse_seed_list(args.seeds) if args.seeds else None
+        return run_comparison(
+            seeds=seeds,
+            ticks=args.ticks,
+            live=bool(args.live),
+            every=int(args.every),
+            verbose=bool(args.verbose),
+        )
     return 2
 
 
@@ -192,7 +233,13 @@ def _plasticity_from_protocol(spec: Dict[str, Any], enabled: bool) -> Plasticity
     )
 
 
-def simulate(organism: Organism, env: Any, ticks: int, inner: int) -> list[dict]:
+def simulate(
+    organism: Organism,
+    env: Any,
+    ticks: int,
+    inner: int,
+    live: Any = None,
+) -> list[dict]:
     last_only = bool(getattr(env, "one_action_per_step", False))
     obs = env.reset()
     organism.inject(obs)
@@ -200,8 +247,11 @@ def simulate(organism: Organism, env: Any, ticks: int, inner: int) -> list[dict]
     for step_i in range(ticks):
         outputs = organism.step(inner_ticks=inner)
         chosen = outputs[-1:] if last_only and outputs else outputs
+        last_events: list[Any] = []
+        last_output = chosen[-1] if chosen else None
         for payload in chosen:
             events = env.receive(payload)
+            last_events.extend(events)
             for event in events:
                 fact = getattr(event, "payload", None)
                 if fact is not None:
@@ -211,6 +261,15 @@ def simulate(organism: Organism, env: Any, ticks: int, inner: int) -> list[dict]
                     organism.apply_actuator_progress(float(data["progress"]))
         row = {"step": step_i, **env.metrics()}
         metrics_rows.append(row)
+        if live is not None:
+            live.maybe_emit(
+                organism,
+                env,
+                step=step_i,
+                ticks=ticks,
+                output=last_output,
+                events=last_events,
+            )
         if env.done():
             break
         nxt = env.observe()
@@ -220,7 +279,13 @@ def simulate(organism: Organism, env: Any, ticks: int, inner: int) -> list[dict]
     return metrics_rows
 
 
-def run_protocol(path: Path) -> int:
+def run_protocol(
+    path: Path,
+    *,
+    live: bool = False,
+    every: int = 50,
+    verbose: bool = False,
+) -> int:
     spec = load_protocol(path)
     # Freeze provenance before constructing the organism so a long run
     # cannot hash source that was edited after start.
@@ -239,7 +304,18 @@ def run_protocol(path: Path) -> int:
     ticks = int(spec.get("ticks", 32))
     inner = int(spec.get("inner_ticks", 6))
     start_hash = complete_state_hash(organism.kernel)
-    metrics_rows = simulate(organism, env, ticks, inner)
+    monitor = None
+    if live:
+        from experiments.live_monitor import LiveMonitor
+
+        monitor = LiveMonitor(
+            enabled=True,
+            every=every,
+            verbose=verbose,
+            seed=int(spec.get("seed", 0)),
+            arm=str(spec.get("name", path.stem)),
+        )
+    metrics_rows = simulate(organism, env, ticks, inner, live=monitor)
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     name = spec.get("name", path.stem)

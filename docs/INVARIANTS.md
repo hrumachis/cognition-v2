@@ -49,7 +49,7 @@ Only logical facts may enter the organism through `kernel.telemetry` / `kernel.r
 
 tick, signal count, queue depth, module count, parameter count, connection count, structural ops, logical latency, dropped signals.
 
-Wall-clock CPU, wall latency, OS memory and machine load are external diagnostics. They are written into experiment reports and never injected as signals.
+Wall-clock CPU, wall latency, OS memory and machine load are external diagnostics. They are written into experiment reports and never injected as signals. The `--live` monitor is the same kind of host view: it must not inject, consume RNG, write traces, or change `complete_state_hash`.
 
 `complete_state_hash` covers every deterministic field that can change future evolution: tensors, queue, connector weights, undrained external outputs \(X_t\), resource counters including logical latency ticks, socket subscribe/emit sets, module protection/origin/frozen bits, connection topology flags, registry id counters, feature flags, construction config, sphere neighbor count, geometry version, and substrate revision. Inactive upgrade flags and unused radial/geometry constants are omitted so default-off Local-P0 hashes stay continuous. When a flag is on, its constants are hashed. When `learnable_geometry` is on, sphere coordinates, neighbor indices, and the geometry-step counter are hashed. It does not cover CPU seconds or OS memory. Equal hashes imply equal future evolution under equal future inputs.
 

@@ -1,0 +1,20 @@
+# Live monitor
+
+Host instrumentation. The monitor observes Cognition; Cognition does not
+observe the monitor. `--live` must not change \(S_{t+1}\), RNG, traces,
+or `complete_state_hash`.
+
+Canonical experiment artifacts stay machine-readable (`metrics.csv`,
+`report.json`, `impulse_decay.json`, …). The terminal view is
+presentation only.
+
+```bash
+python main.py run experiments/v2-008-R.yaml
+python main.py run experiments/v2-008-R.yaml --live
+python main.py run experiments/v2-008-R.yaml --live --every 10 --verbose
+python main.py compare-upgrade --seeds 1,2,3 --ticks 5000 --live --every 50
+```
+
+Default confirmation seeds/ticks are unchanged. Development scale is
+3 seeds × 5000 steps; 10 × 20k is confirmation-scale and is not the
+default next run. Do not treat `--live` as a faculty.

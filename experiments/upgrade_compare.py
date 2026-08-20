@@ -38,6 +38,9 @@ ARMS = (
 def run_comparison(
     seeds: Optional[Sequence[int]] = None,
     ticks: Optional[int] = None,
+    live: bool = False,
+    every: int = 50,
+    verbose: bool = False,
 ) -> int:
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     out_root = Path("experiments") / "runs" / f"upgrade-compare-{stamp}"
@@ -59,6 +62,10 @@ def run_comparison(
                 source=src_hash,
                 protocol_path=arm["path"],
                 ticks=ticks,
+                live=live,
+                every=every,
+                verbose=verbose,
+                arm=name,
             )
             pair.update(_arm_fields(name, report, extras))
             window_rows.append({"seed": seed, "arm": name, **windows})
@@ -136,6 +143,10 @@ def _execute(
     source: str,
     protocol_path: Path,
     ticks: Optional[int] = None,
+    live: bool = False,
+    every: int = 50,
+    verbose: bool = False,
+    arm: str = "",
 ) -> tuple[Dict[str, Any], Dict[str, float], Dict[str, float]]:
     spec = copy.deepcopy(template)
     spec["seed"] = seed
@@ -168,8 +179,19 @@ def _execute(
         for field_name in sat_series:
             sat_series[field_name].append(float(snap[f"{field_name}_saturation_frac"]))
 
+    monitor = None
+    if live:
+        from experiments.live_monitor import LiveMonitor
+
+        monitor = LiveMonitor(
+            enabled=True,
+            every=every,
+            verbose=verbose,
+            seed=seed,
+            arm=arm or name,
+        )
     metrics_rows, step_mses = simulate_windowed(
-        organism, env, n_ticks, inner, on_step=_on_step
+        organism, env, n_ticks, inner, on_step=_on_step, live=monitor
     )
     extras = _field_extras(organism, sat_series)
     report = write_run(

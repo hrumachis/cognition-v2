@@ -31,10 +31,15 @@ Questions (the interesting ones — different \(\tau\) by field is *imposed*):
 
 ```bash
 python main.py compare-upgrade
+python main.py compare-upgrade --seeds 1,2,3 --ticks 5000 --live --every 50
 python main.py run experiments/v2-008-B.yaml
-python main.py run experiments/v2-008-R.yaml
+python main.py run experiments/v2-008-R.yaml --live
 python main.py run experiments/v2-008-G.yaml
 ```
+
+Default CLI without `--seeds`/`--ticks` still uses the YAML 20k / 10-seed
+confirmation set. The next *development* run is 3 seeds × 5000 steps.
+`--live` does not change hashes (`docs/LIVE_MONITOR.md`).
 
 Reports include per-field `saturation_frac` (end and mean over outer
 steps), an `impulse_decay.json` probe, and geometry rebuild stats
