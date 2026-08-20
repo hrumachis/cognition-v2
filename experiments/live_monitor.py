@@ -17,6 +17,11 @@ from organism import Organism
 from substrate.sphere import NeuralSphere
 
 DEFAULT_EVERY = 50
+SATURATION_WARN = 0.50
+SELECT_MARGIN = 0.15
+TIE_EPS = 0.02
+MSE_GOOD = 0.10
+MSE_OK = 0.40
 
 
 class LiveMonitor:
@@ -38,6 +43,8 @@ class LiveMonitor:
         self.seed = seed
         self._last_signal_count = 0
         self._last_activation_counts: dict[int, int] = {}
+        self._prev_internal_mse: Optional[float] = None
+        self._prev_external_mse: Optional[float] = None
 
     def maybe_emit(
         self,
@@ -55,6 +62,7 @@ class LiveMonitor:
         last = int(step) >= int(ticks) - 1 or bool(getattr(env, "done", lambda: False)())
         if not last and (int(step) + 1) % self.every != 0:
             return
+        ext_mse = _event_mse(events or ())
         frame = format_frame(
             organism,
             env,
@@ -67,7 +75,13 @@ class LiveMonitor:
             seed=self.seed,
             verbose=self.verbose,
             new_acts=self._new_counts(organism),
+            internal_trend=_mse_trend(self._prev_internal_mse, internal_mse),
+            external_trend=_mse_trend(self._prev_external_mse, ext_mse),
         )
+        if internal_mse is not None:
+            self._prev_internal_mse = float(internal_mse)
+        if ext_mse is not None:
+            self._prev_external_mse = float(ext_mse)
         self.stream.write(frame)
         if not frame.endswith("\n"):
             self.stream.write("\n")
@@ -102,6 +116,8 @@ def format_frame(
     seed: Optional[int] = None,
     verbose: bool = False,
     new_acts: Optional[dict[str, Any]] = None,
+    internal_trend: str = "",
+    external_trend: str = "",
 ) -> str:
     kernel = organism.kernel
     fields = field_activity(organism)
@@ -111,6 +127,11 @@ def format_frame(
     n_act = sum(acts.values())
     seed_s = "?" if seed is None else str(seed)
     arm_s = arm or "-"
+    if internal_mse is None:
+        log = kernel.traces.prediction_mse_log
+        internal_mse = float(log[-1]) if log else None
+    ext_mse = _event_mse(events)
+    view = signal_prediction_view(env, output)
     lines = [
         "============================================================",
         f" Cognition v2 | seed={seed_s} | arm={arm_s} | step={int(step) + 1}/{int(ticks)}",
@@ -118,19 +139,30 @@ def format_frame(
         "------------------------------------------------------------",
         "",
     ]
-    lines.extend(_env_lines(env, output, events))
+    lines.extend(
+        _story_lines(
+            organism,
+            fields=fields,
+            view=view,
+            output=output,
+            internal_mse=internal_mse,
+            external_mse=ext_mse,
+            internal_trend=internal_trend,
+            external_trend=external_trend,
+        )
+    )
+    lines.append("DETAIL")
+    lines.extend(_env_lines(env, output, events, view=view))
     lines.append("INTERNAL")
-    if internal_mse is None:
-        log = kernel.traces.prediction_mse_log
-        internal_mse = float(log[-1]) if log else None
     mse_s = "n/a" if internal_mse is None else f"{float(internal_mse):.4f}"
-    lines.append(f"  internal pred MSE   : {mse_s}")
+    lines.append(f"  internal pred MSE   : {mse_s}  (local next-activation, not env)")
     lines.append("")
     lines.append("  field      |H|     saturation")
     for name in ("core", "middle", "outer"):
         abs_h = float(fields.get(f"{name}_absH") or 0.0)
         sat = float(fields.get(f"{name}_saturation_frac") or 0.0)
-        lines.append(f"  {name.upper():<8} {abs_h:7.3f}   {100.0 * sat:5.1f}%")
+        warn = "  WARNING" if sat >= SATURATION_WARN else ""
+        lines.append(f"  {name.upper():<8} {abs_h:7.3f}   {100.0 * sat:5.1f}%{warn}")
     lines.append("")
     lines.append("ACTIVITY")
     lines.append(f"  activations          : +{n_act}")
@@ -158,9 +190,85 @@ def format_frame(
     return "\n".join(lines)
 
 
-def _env_lines(env: Any, output: Optional[torch.Tensor], events: Sequence[Any]) -> list[str]:
+def _story_lines(
+    organism: Organism,
+    *,
+    fields: dict[str, float],
+    view: Optional[dict[str, Any]],
+    output: Optional[torch.Tensor],
+    internal_mse: Optional[float],
+    external_mse: Optional[float],
+    internal_trend: str,
+    external_trend: str,
+) -> list[str]:
+    lines = ["WHAT JUST HAPPENED", ""]
+    lines.append("Environment:")
+    if view is not None:
+        lines.append(f"    saw       {view['input_symbol']}")
+        lines.append(f"    next is   {view['target_symbol']}")
+    else:
+        lines.append("    (no symbol view for this environment)")
+    lines.append("")
+    lines.append("Cognition:")
+    if view is not None and view.get("block_means"):
+        strongest = view["strongest_blocks"]
+        blocks = " / ".join(str(i) for i in strongest) if strongest else "n/a"
+        note = "" if view.get("selective") else "  (not selective; Output is not a class label)"
+        lines.append(f"    output strongest blocks: {blocks}{note}")
+    elif output is not None and output.numel():
+        lines.append(
+            f"    output min/max: {float(output.min()):.2f} / {float(output.max()):.2f}"
+        )
+    else:
+        lines.append("    output: n/a")
+    ext_s = "n/a" if external_mse is None else f"{external_mse:.4f}"
+    int_s = "n/a" if internal_mse is None else f"{internal_mse:.4f}"
+    ext_bits = []
+    if external_mse is not None:
+        ext_bits.append(_mse_grade(external_mse))
+    if external_trend:
+        ext_bits.append(external_trend)
+    int_bits = ["local next-activation, not env"]
+    if internal_trend:
+        int_bits.insert(0, internal_trend)
+    ext_tail = ("     " + "  ".join(ext_bits)) if ext_bits else ""
+    lines.append(f"    external error: {ext_s}{ext_tail}")
+    lines.append(f"    internal error: {int_s}     {'  '.join(int_bits)}")
+    lines.append("")
+    lines.append("State:")
+    for name in ("core", "middle", "outer"):
+        sat = float(fields.get(f"{name}_saturation_frac") or 0.0)
+        warn = "     WARNING" if sat >= SATURATION_WARN else ""
+        lines.append(f"    {name.upper()} saturation: {100.0 * sat:.1f}%{warn}")
+    lines.append("")
+    lines.append("Mode:")
+    for label, on in _mode_flags(organism):
+        lines.append(f"    {label}: {'ON' if on else 'OFF'}")
+    lines.append("")
+    return lines
+
+
+def _mode_flags(organism: Organism) -> list[tuple[str, bool]]:
+    flags = organism.config.flags
+    plas = organism.config.plasticity
+    return [
+        ("prediction learning", bool(flags.plasticity) and float(plas.lr_pred) > 0),
+        ("radial timescales", bool(flags.radial_timescales)),
+        ("geometry learning", bool(flags.learnable_geometry)),
+        ("learned routing", bool(flags.learned_routing)),
+        ("self-construction", bool(flags.workbench_active)),
+    ]
+
+
+def _env_lines(
+    env: Any,
+    output: Optional[torch.Tensor],
+    events: Sequence[Any],
+    view: Optional[dict[str, Any]] = None,
+) -> list[str]:
     lines = ["ENVIRONMENT"]
-    view = signal_prediction_view(env, output)
+    if view is None:
+        view = signal_prediction_view(env, output)
     if view is None:
         metrics = env.metrics() if hasattr(env, "metrics") else {}
         lines.append(f"  metrics              : {metrics}")
@@ -180,7 +288,10 @@ def _env_lines(env: Any, output: Optional[torch.Tensor], events: Sequence[Any]) 
     means = " ".join(f"{m:5.2f}" for m in view["block_means"])
     pred = view["predicted_symbol"]
     pred_s = "n/a" if pred is None else str(pred)
-    lines.append(f"  MODEL: [{means}] predicts symbol {pred_s}")
+    if view.get("selective"):
+        lines.append(f"  MODEL: [{means}] strongest block {pred_s} (not a class label)")
+    else:
+        lines.append(f"  MODEL: [{means}] not selective (all blocks similar)")
     if output is not None and output.numel():
         lines.append(
             f"  output min/max      : {float(output.min()):.2f} / {float(output.max()):.2f}"
@@ -222,6 +333,10 @@ def signal_prediction_view(
             block_means.append(float(sl.mean().item()) if sl.numel() else 0.0)
         if block_means:
             predicted = int(max(range(len(block_means)), key=lambda i: block_means[i]))
+    strongest = _strongest_blocks(block_means)
+    selective = False
+    if block_means:
+        selective = (max(block_means) - min(block_means)) >= SELECT_MARGIN
     mse = None
     se = getattr(env, "prediction_se", None)
     if se:
@@ -234,9 +349,44 @@ def signal_prediction_view(
         "active_region": (start, start + width),
         "block_means": block_means,
         "predicted_symbol": predicted,
+        "strongest_blocks": strongest,
+        "selective": selective,
         "mismatch_mse": mse,
         "env_bar": env_bar,
     }
+
+
+def _event_mse(events: Sequence[Any]) -> Optional[float]:
+    mismatch = None
+    for event in events:
+        data = getattr(event, "data", None) or {}
+        if "mse" in data:
+            mismatch = float(data["mse"])
+    return mismatch
+
+
+def _strongest_blocks(means: list[float]) -> list[int]:
+    if not means:
+        return []
+    peak = max(means)
+    return [i for i, value in enumerate(means) if value >= peak - TIE_EPS]
+
+
+def _mse_grade(mse: float) -> str:
+    if mse < MSE_GOOD:
+        return "GOOD"
+    if mse < MSE_OK:
+        return "OK"
+    return "BAD"
+
+
+def _mse_trend(previous: Optional[float], current: Optional[float]) -> str:
+    if previous is None or current is None:
+        return ""
+    delta = float(current) - float(previous)
+    if abs(delta) < 1.0e-4:
+        return ""
+    return "down" if delta < 0 else "up"
 
 
 def _last_churn(organism: Organism) -> float:

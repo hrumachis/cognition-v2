@@ -8,6 +8,13 @@ Canonical experiment artifacts stay machine-readable (`metrics.csv`,
 `report.json`, `impulse_decay.json`, …). The terminal view is
 presentation only.
 
+The first block is the causal story: what the environment showed, what
+the organism emitted, external vs internal error (they are different
+objectives), field saturation warnings, and which learning flags are
+on. Output block means are **not** a class label; if all blocks are
+similar the monitor says so instead of inventing a predicted symbol.
+Engineering counters stay under `DETAIL`.
+
 ```bash
 python main.py run experiments/v2-008-R.yaml
 python main.py run experiments/v2-008-R.yaml --live

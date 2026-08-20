@@ -44,7 +44,13 @@ def test_signal_prediction_view_reads_blocks():
     assert view["input_symbol"] == 0
     assert view["target_symbol"] == 1
     assert view["predicted_symbol"] == 1
+    assert view["selective"] is True
+    assert view["strongest_blocks"] == [1]
     assert view["active_region"] == (0, 2)
+    flat = signal_prediction_view(env, torch.ones(8))
+    assert flat is not None
+    assert flat["selective"] is False
+    assert flat["strongest_blocks"] == [0, 1, 2, 3]
 
 
 def _roll(*, live: bool) -> tuple[str, str, int, str]:
@@ -69,8 +75,11 @@ def test_live_monitor_does_not_change_state_or_trace_hash():
     assert live_trace == quiet_trace
     assert live_n == quiet_n
     assert "Cognition v2" in live_text
+    assert "WHAT JUST HAPPENED" in live_text
     assert "CORE" in live_text
     assert "GEOMETRY" in live_text
+    assert "prediction learning" in live_text
+    assert "Output is not a class label" in live_text or "not selective" in live_text
 
 
 def test_live_activity_survives_trace_buffer_overflow():
