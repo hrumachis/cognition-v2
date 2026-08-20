@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
+import pytest
 import torch
 
 from environments.cued_mode import CuedModeEnv
+from experiments.inspect_run import INSPECT_KEYS, inspect_run, run_inspect
+from main import build_parser, config_from_protocol, load_protocol
 
 
 def _env(seed: int = 0, length: int = 200) -> CuedModeEnv:
@@ -84,6 +90,52 @@ def test_memory_metrics_include_uncued_ambiguous_and_lags():
     for lag in (1, 4, 8, 12):
         assert f"memory_lag_{lag}_mse" in m
         assert f"memory_lag_{lag}_acc" in m
+
+
+def test_v2_009_is_prediction_only_and_r_arm_is_retention():
+    p = config_from_protocol(load_protocol(Path("experiments") / "v2-009-cued-mode.yaml"))
+    r = config_from_protocol(load_protocol(Path("experiments") / "v2-009-cued-mode-R.yaml"))
+    assert p.plasticity.lr_pred == 0.001
+    assert p.plasticity.lr_r == 0.0
+    assert p.plasticity.lr_hebb == 0.0
+    assert p.routing.mode == "fixed"
+    assert p.flags.radial_timescales is False
+    assert p.flags.learnable_geometry is False
+    assert r.plasticity.lr_pred == 0.001
+    assert r.plasticity.lr_r == 0.01
+    assert r.plasticity.lr_hebb == 0.0
+    assert r.routing.mode == "fixed"
+    assert r.flags.radial_timescales is False
+    assert r.flags.learnable_geometry is False
+
+
+def test_inspect_run_reads_report_keys(tmp_path: Path):
+    payload = {
+        "name": "v2-009-cued-mode",
+        "ticks": 300,
+        "metrics": {
+            "uncued_ambiguous_acc": 0.25,
+            "uncued_ambiguous_mse": 0.8,
+            "memory_lag_1_acc": 0.5,
+            "dominant_period": 2,
+            "n_unique_patterns": 4,
+        },
+    }
+    (tmp_path / "report.json").write_text(json.dumps(payload), encoding="utf-8")
+    out = inspect_run(tmp_path)
+    assert out["uncued_ambiguous_acc"] == 0.25
+    assert out["dominant_period"] == 2
+    assert out["ticks"] == 300
+    assert out["memory_lag_4_acc"] is None
+    assert "uncued_ambiguous_acc" in INSPECT_KEYS
+    args = build_parser().parse_args(["inspect-run", str(tmp_path)])
+    assert args.cmd == "inspect-run"
+    assert run_inspect(tmp_path) == 0
+    missing = tmp_path / "empty"
+    missing.mkdir()
+    with pytest.raises(FileNotFoundError):
+        inspect_run(missing)
+    assert run_inspect(missing) == 1
 
 
 def test_cued_mode_dump_load_roundtrip():

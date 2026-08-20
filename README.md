@@ -26,6 +26,7 @@ python main.py compare-phase3
 python main.py compare-phase4
 python main.py compare-upgrade
 python main.py compare-upgrade --seeds 1,2,3 --ticks 5000 --live
+python main.py inspect-run experiments/runs/<dir>
 pytest
 ```
 
@@ -101,7 +102,10 @@ enter the organism. `run --ticks N` overrides the YAML horizon and
 records `ticks`/`ticks_yaml`. Reports separate capped-trace counts from
 kernel cumulative counts and include Output attractor stats. The
 period-4 clock is not the next organism test; `cued_mode` is
-(`experiments/v2-009-cued-mode.yaml`).
+(`experiments/v2-009-cued-mode.yaml`, `docs/CUED_MODE.md`). Baseline is
+prediction-only (`lr_pred=0.001`, `lr_r=0`). `v2-009-cued-mode-R` is
+the matched `lr_r=0.01` arm if that forgets. `inspect-run` prints the
+memory and attractor keys from a finished `report.json`.
 
 ## Phase 0 must pass first
 

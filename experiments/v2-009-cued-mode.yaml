@@ -1,5 +1,7 @@
-# Developmental cued-mode memory env. Not a frozen phase. lr_pred stays 0.001.
-# Current symbol is not enough: after the cue vanishes, 0 may be followed by 1 or 3.
+# Developmental cued-mode baseline. Not a frozen phase.
+# Question: does existing recurrent state retain a disappearing cue?
+# Only lr_pred=0.001. Recurrent weights and r stay frozen (lr_r=0).
+# Do not tune lr_pred. One seed, short horizon first.
 name: v2-009-cued-mode
 phase: developmental
 seed: 1

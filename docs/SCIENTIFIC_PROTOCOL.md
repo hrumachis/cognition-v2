@@ -118,6 +118,10 @@ active after a disappearing cue; stretch lengths are seed-jittered so
 the organism cannot count modulo 32. Score uncued ambiguous steps
 (current 0 or 2, cue off) and error vs distance from the last cue.
 One seed that explains a failure beats replicating a clock.
+`v2-009-cued-mode` is prediction-only (`lr_pred=0.001`, `lr_r=0`): does
+existing recurrent state retain the cue? `v2-009-cued-mode-R` adds
+`lr_r=0.01` only if that baseline forgets. `python main.py inspect-run`
+prints those keys from a finished report.
 
 ## External measurements (not kernel rewards)
 

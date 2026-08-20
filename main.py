@@ -4,6 +4,7 @@ Usage:
     python main.py run experiments/v2-001.yaml
     python main.py run experiments/protocols/v2-002.yaml
     python main.py validate
+    python main.py inspect-run experiments/runs/<dir>
     python main.py compare-phase2
 """
 
@@ -84,6 +85,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="save live resume bundle every N outer steps (0 = off)",
     )
     _add_observe_flags(up)
+    inspect_p = sub.add_parser(
+        "inspect-run",
+        help="print cued-mode / attractor keys from a finished run directory (no organism)",
+    )
+    inspect_p.add_argument("run_dir", type=Path)
     return parser
 
 
@@ -175,6 +181,10 @@ def main(argv: list[str] | None = None) -> int:
             resume=args.resume,
             checkpoint_every=int(args.checkpoint_every or 0),
         )
+    if args.cmd == "inspect-run":
+        from experiments.inspect_run import run_inspect
+
+        return run_inspect(args.run_dir)
     return 2
 
 
