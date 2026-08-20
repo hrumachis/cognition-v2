@@ -57,6 +57,10 @@ def main(argv: list[str] | None = None) -> int:
         "compare-phase4b",
         help="matched F/R/A reach actuators (frozen vs random vs adaptive); lr_pred stays 0.001",
     )
+    sub.add_parser(
+        "confirm-local-p1",
+        help="matched local-sphere P vs F prediction (lr_pred stays 0.001); windowed MSE + fresh-state transfer",
+    )
     args = parser.parse_args(argv)
     if args.cmd == "run":
         return run_protocol(args.protocol)
@@ -86,6 +90,10 @@ def main(argv: list[str] | None = None) -> int:
         from experiments.phase4b_compare import run_comparison
 
         return run_comparison()
+    if args.cmd == "confirm-local-p1":
+        from experiments.local_p1_confirm import run_confirmation
+
+        return run_confirmation()
     return 2
 
 

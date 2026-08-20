@@ -1,0 +1,15 @@
+{
+  "name": "lp1-2-F",
+  "phase": 1,
+  "seed": 2,
+  "source_hash": "02a7396b95a66ad3fd24804e14c14d0f18591d02e0b20f0f40b5b54075bf81d0",
+  "protocol_hash": "1e7b23bc6e18120caae71913dea6c8e7783363fa365735b23ca95d08b6b1e60a",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "3e573d92640b97371f78e8482a599303e7d818626e53cdb4928c1c3b9f2bd6cf",
+  "end_state_hash": "e6e06cb592139be6061fee65e209cd69ecd4fc0a4dfb968b614ca149f0e1a803",
+  "end_trace_hash": "6ba9adc49c57c96b1319930dd779b0c0ad49ed6e6000e90db1a80bbb086cdb4c",
+  "clock": 120001,
+  "created_utc": "2026-08-20T01:11:09.301258+00:00"
+}

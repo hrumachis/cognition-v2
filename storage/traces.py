@@ -24,9 +24,13 @@ class TraceLog:
         self.capacity = capacity
         self.events: List[TraceEvent] = []
         self.structural_since: int = 0
+        # Uncapped series for windowed experiment metrics. Not a kernel reward.
+        self.prediction_mse_log: List[float] = []
 
     def record(self, tick: int, kind: str, **data: Any) -> None:
         self.events.append(TraceEvent(tick=tick, kind=kind, data=data))
+        if kind == "prediction_error" and "mse" in data:
+            self.prediction_mse_log.append(float(data["mse"]))
         if kind in {"workbench", "create", "retire", "connect", "disconnect"}:
             self.structural_since += 1
         if len(self.events) > self.capacity:
@@ -38,7 +42,13 @@ class TraceLog:
 
     def prediction_metrics(self) -> Dict[str, float]:
         """Internal next-activation ||P_{t-1}-X_t||^2. Not a reward."""
-        vals = [float(e.data["mse"]) for e in self.of_kind("prediction_error") if "mse" in e.data]
+        vals = list(self.prediction_mse_log)
+        if not vals:
+            vals = [
+                float(e.data["mse"])
+                for e in self.of_kind("prediction_error")
+                if "mse" in e.data
+            ]
         if not vals:
             return {
                 "internal_prediction_mse": 0.0,
@@ -178,3 +188,4 @@ class TraceLog:
     def clear(self) -> None:
         self.events.clear()
         self.structural_since = 0
+        self.prediction_mse_log.clear()
