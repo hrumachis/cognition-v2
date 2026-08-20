@@ -104,6 +104,30 @@ class CuedModeEnv(Environment):
                 last = max(last, cue)
         return t - last
 
+    def _stretch_id_at(self, t: int) -> int:
+        t = int(t)
+        n = sum(1 for cue in self._cue_times if int(cue) <= t)
+        return max(0, n - 1)
+
+    def probe_label(self) -> Dict[str, Any]:
+        """Host-only mode labels for the current observation. Not a signal."""
+        t_now = int(self.t) - 1
+        obs = self._last_obs
+        cued = bool(self._last_cued)
+        symbol = int(self._last_symbol)
+        return {
+            "t": t_now,
+            "mode": str(self._last_mode),
+            "symbol": symbol,
+            "cued": cued,
+            "since_cue": int(self._last_since_cue),
+            "ambiguous": (not cued) and symbol in AMBIGUOUS,
+            "stretch_id": self._stretch_id_at(t_now),
+            "input": None
+            if obs is None
+            else obs.detach().cpu().flatten().clone(),
+        }
+
     def _symbol_vec(self, symbol: int) -> torch.Tensor:
         vec = torch.zeros(self.input_size)
         payload = max(1, self.input_size - 2)

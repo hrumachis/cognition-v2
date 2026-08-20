@@ -1,6 +1,7 @@
 # Developmental cued-mode + adaptive r. lr_pred stays 0.001. lr_r stays 0.01
 # (Phase 3 rate; do not retune). 300-step seed-1 matched the baseline at 0%
-# uncued-ambiguous. Re-run only to populate r-change keys. Not a Memory faculty.
+# uncued-ambiguous. Re-run only to populate r-change and H→mode decode keys.
+# Not a Memory faculty.
 name: v2-009-cued-mode-R
 phase: developmental
 seed: 1

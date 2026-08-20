@@ -122,9 +122,13 @@ One seed that explains a failure beats replicating a clock.
 `v2-009-cued-mode-R` is the matched `lr_r=0.01` arm. Both 300-step
 seed-1 runs scored 0% uncued-ambiguous; do not add seeds.
 `CuedModeEnv` scores one Output per outer step. Reports record
-per-field \(r\) initial/final/\(\Delta r\) and CORE/MIDDLE/OUTER
-`saturation_frac` so the next diagnosis is whether \(r\) moved.
+per-field \(r\) initial/final/\(\Delta r\), CORE/MIDDLE/OUTER
+`saturation_frac`, and a host-only H→mode decoder on cue-off
+ambiguous steps (leave-one-stretch-out ridge; input-only control
+should be near 50%). That decoder is not fed back into Cognition.
 `python main.py inspect-run` prints those keys from a finished report.
+Do not retune `lr_r` or enable Hebbian \(W_h\) until decodability is
+known.
 
 ## External measurements (not kernel rewards)
 

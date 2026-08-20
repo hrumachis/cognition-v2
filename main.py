@@ -287,8 +287,14 @@ def simulate(
     checkpoint_every: int = 0,
     checkpoint_fn: Any = None,
     output_log: list | None = None,
+    state_log: list | None = None,
 ) -> list[dict]:
     last_only = bool(getattr(env, "one_action_per_step", False))
+    snap_state = None
+    if state_log is not None:
+        from experiments.mode_decode import snapshot_mode_state
+
+        snap_state = snapshot_mode_state
     if skip_reset:
         metrics_rows = list(metrics_rows or [])
     else:
@@ -306,6 +312,10 @@ def simulate(
             last_output = chosen[-1] if chosen else None
             if output_log is not None and last_output is not None:
                 output_log.append(last_output.detach().cpu().flatten().clone())
+            if snap_state is not None and state_log is not None:
+                row = snap_state(organism, env, step_i)
+                if row is not None:
+                    state_log.append(row)
             for payload in chosen:
                 events = env.receive(payload)
                 last_events.extend(events)
@@ -401,6 +411,7 @@ def run_protocol(
     skip_reset = False
     metrics_rows: list[dict] = []
     output_log: list = []
+    state_log: list = []
     start_hash = complete_state_hash(organism.kernel)
     arm_name = str(spec.get("name", path.stem))
     seed_n = int(spec.get("seed", 0))
@@ -429,6 +440,7 @@ def run_protocol(
         skip_reset = True
         metrics_rows = list(loaded["metrics_rows"])
         output_log = list(loaded.get("output_log") or [])
+        state_log = list(loaded.get("state_log") or [])
         start_hash = str(loaded.get("start_hash") or start_hash)
     out_dir.mkdir(parents=True, exist_ok=True)
     monitor = None
@@ -461,6 +473,7 @@ def run_protocol(
             inner_ticks=inner,
             metrics_rows=rows,
             output_log=output_log,
+            state_log=state_log,
             resume_meta={
                 "kind": "run",
                 "source_hash": run_source_hash,
@@ -487,6 +500,7 @@ def run_protocol(
             checkpoint_every=checkpoint_every,
             checkpoint_fn=_ckpt if checkpoint_every else None,
             output_log=output_log,
+            state_log=state_log,
         )
     except ExperimentInterrupted as exc:
         _ckpt(len(metrics_rows), metrics_rows)
@@ -495,7 +509,11 @@ def run_protocol(
         del exc
         return 130
     from experiments.attractor import attractor_metrics
+    from experiments.mode_decode import mode_decode_metrics, mode_decode_report
 
+    decode = mode_decode_report(state_log) if state_log else None
+    extra = dict(attractor_metrics(output_log))
+    extra.update(mode_decode_metrics(decode))
     report = write_run(
         out_dir=out_dir,
         protocol_path=path,
@@ -506,8 +524,9 @@ def run_protocol(
         metrics_rows=metrics_rows,
         run_source_hash=run_source_hash,
         run_protocol_hash=run_protocol_hash,
-        extra_metrics=attractor_metrics(output_log),
+        extra_metrics=extra,
         r_initial=r_initial,
+        mode_decode=decode,
     )
     print(json.dumps(report, indent=2))
     print(f"wrote {out_dir}")

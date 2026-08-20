@@ -17,20 +17,28 @@ curves and external MSE matched. Adaptive `lr_r=0.01` did not help;
 internal prediction got worse. Do not add seeds or stretch to 1000
 steps.
 
-Those reports did not record whether \(r_i\) moved. Host-side
-instrumentation now writes per-field and per-module `r_initial`,
-`r_final`, \(\Delta r\), mean/std/min/max, `frac_changed`
-(\(|\Delta r|>10^{-4}\)), bound fractions, and CORE/MIDDLE/OUTER
-`saturation_frac`. `inspect-run` prints the field summaries.
+Those runs did not record whether \(r_i\) moved, and they did not ask
+whether some sphere already holds the mode. Host-side reports now
+include \(r\) change, CORE/MIDDLE/OUTER saturation, and an **H→mode
+decoder**.
 
-Diagnosis after a short re-measure:
+The decoder is scientific instrumentation only. It never writes into
+Cognition. It trains a class-balanced ridge classifier to predict A vs
+B from each module's \(H\) on **cue-off ambiguous** steps (symbol 0 or
+2). Split is leave-one-stretch-out so adjacent rows of the same stretch
+cannot leak. An **input-only** control on those states should sit near
+50%. Also reported: accuracy vs time since cue (lags 1/4/8/12).
 
-- \(r\) barely moved → retention gradient is too weak; diagnose that.
-- \(r\) moved and memory stayed 0% → persistence alone cannot form a
-  mode-specific recurrent representation. That is not more \(r\).
+After a short re-measure of the same 300-step pair:
 
-Do not retune `lr_r`. No GoalManager. No \(W_h\) change until this
-split is known.
+- Some sphere \(\gg 50\%\) while Output behavior stays 0% → internal
+  memory exists; next is readout/routing, not memory formation.
+- Every module \(\approx 50\%\) → no persistent mode representation;
+  next is not more \(r\).
+- R decodable and baseline not → retention preserves information but
+  currently wrecks readout (saturation).
+
+Do not retune `lr_r`. Do not enable Hebbian \(W_h\). No GoalManager.
 
 ## Baseline `v2-009-cued-mode`
 
@@ -43,8 +51,8 @@ Question:
 ## Matched arm `v2-009-cued-mode-R`
 
 Same env. `lr_r=0.01` (Phase 3 rate, not retuned). `lr_pred` stays
-`0.001`. Already run once at 300 steps; a re-run is only to populate
-\(r\)-change keys.
+`0.001`. Already run once at 300 steps; a re-run populates \(r\)-change
+and mode-decode keys.
 
 ```bash
 python main.py run experiments/v2-009-cued-mode.yaml --ticks 300 --checkpoint-every 100 --live --every 10

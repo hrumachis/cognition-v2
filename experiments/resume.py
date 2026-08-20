@@ -146,6 +146,7 @@ def save_experiment(
     step_mses: Optional[list] = None,
     sat_series: Optional[dict] = None,
     output_log: Optional[list] = None,
+    state_log: Optional[list] = None,
     resume_meta: Dict[str, Any],
 ) -> Path:
     """Write live/checkpoint.pt, experiment_state.pt, resume.json atomically."""
@@ -167,6 +168,7 @@ def save_experiment(
         "output_log": [
             torch.as_tensor(x).detach().cpu().flatten().clone() for x in (output_log or [])
         ],
+        "state_log": list(state_log or []),
     }
     atomic_torch_save(dest / STATE_NAME, state)
     meta = dict(resume_meta)
@@ -220,6 +222,7 @@ def load_experiment(
         },
         "start_hash": meta.get("start_hash"),
         "output_log": list(state.get("output_log") or []),
+        "state_log": list(state.get("state_log") or []),
     }
 
 

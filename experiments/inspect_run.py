@@ -1,4 +1,4 @@
-"""Print cued-mode, attractor, r-change, and saturation keys from a run.
+"""Print cued-mode, attractor, r-change, saturation, and mode-decode keys.
 
 Host-only. Does not construct an organism or consume RNG.
 """
@@ -60,6 +60,19 @@ INSPECT_KEYS = (
     "outer_r_final_mean",
     "outer_r_delta_mean",
     "outer_r_frac_changed",
+    "mode_decode_n",
+    "mode_decode_n_stretches",
+    "mode_decode_input_acc",
+    "mode_decode_Output_acc",
+    "mode_decode_best_acc",
+    "mode_decode_input_acc_lag1",
+    "mode_decode_input_acc_lag4",
+    "mode_decode_input_acc_lag8",
+    "mode_decode_input_acc_lag12",
+    "mode_decode_Output_acc_lag1",
+    "mode_decode_Output_acc_lag4",
+    "mode_decode_Output_acc_lag8",
+    "mode_decode_Output_acc_lag12",
 )
 
 
@@ -80,6 +93,8 @@ def inspect_run(run_dir: Path) -> Dict[str, Any]:
             out[key] = None
     if "retention" in report:
         out["retention"] = report["retention"]
+    if "mode_decode" in report:
+        out["mode_decode"] = report["mode_decode"]
     return out
 
 

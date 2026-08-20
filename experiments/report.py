@@ -37,6 +37,7 @@ def write_run(
     write_checkpoint: bool = True,
     extra_metrics: Dict[str, Any] | None = None,
     r_initial: Dict[int, Any] | None = None,
+    mode_decode: Dict[str, Any] | None = None,
 ) -> Dict[str, Any]:
     out_dir.mkdir(parents=True, exist_ok=True)
     if write_checkpoint:
@@ -124,8 +125,13 @@ def write_run(
         "compute": compute,
         "retention": retention,
     }
+    if mode_decode:
+        report["mode_decode"] = mode_decode
+        (out_dir / "mode_decode.json").write_text(
+            json.dumps(mode_decode, indent=2, default=str), encoding="utf-8"
+        )
     (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-    (out_dir / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    (out_dir / "report.json").write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
     per_module = organism.kernel.traces.prediction_metrics_by_module()
     report["per_module"] = per_module
     (out_dir / "trace_summary.json").write_text(

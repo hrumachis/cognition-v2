@@ -29,6 +29,35 @@ def test_schedule_is_seed_deterministic_and_not_period_32():
     assert any(a._mode_at(t) != a._mode_at(t + 32) for t in range(40))
 
 
+def test_probe_label_is_stretch_and_ambiguous_aware():
+    env = _env(0, length=80)
+    env.reset()
+    lab = env.probe_label()
+    assert lab["t"] == 0
+    assert lab["cued"] is True
+    assert lab["stretch_id"] == 0
+    assert lab["ambiguous"] is False
+    assert lab["input"] is not None
+    found_amb = False
+    for _ in range(40):
+        obs = env.observe()
+        if obs is None:
+            break
+        lab = env.probe_label()
+        if env._cued_at(lab["t"]):
+            assert lab["cued"] is True
+            assert lab["ambiguous"] is False
+        if lab["ambiguous"]:
+            found_amb = True
+            assert lab["symbol"] in (0, 2)
+            assert lab["cued"] is False
+    assert found_amb
+    assert env._stretch_id_at(0) == 0
+    later = max(env._cue_times)
+    if later > 0:
+        assert env._stretch_id_at(later) > 0
+
+
 def test_cue_only_when_mode_switches():
     env = _env(0)
     assert env._cued_at(0)
@@ -121,8 +150,11 @@ def test_inspect_run_reads_report_keys(tmp_path: Path):
             "memory_lag_1_acc": 0.5,
             "dominant_period": 2,
             "n_unique_patterns": 4,
+            "mode_decode_input_acc": 0.5,
+            "mode_decode_best_acc": 0.81,
         },
         "retention": {"has_initial": True, "all": {"frac_changed": 0.0}},
+        "mode_decode": {"n": 10, "best_module": "Core-1", "best_acc": 0.81},
     }
     (tmp_path / "report.json").write_text(json.dumps(payload), encoding="utf-8")
     out = inspect_run(tmp_path)
@@ -133,9 +165,13 @@ def test_inspect_run_reads_report_keys(tmp_path: Path):
     assert "uncued_ambiguous_acc" in INSPECT_KEYS
     assert "all_r_frac_changed" in INSPECT_KEYS
     assert "core_saturation_frac" in INSPECT_KEYS
+    assert "mode_decode_input_acc" in INSPECT_KEYS
+    assert "mode_decode_best_acc" in INSPECT_KEYS
     assert out["all_r_frac_changed"] is None
     assert out["n_eval"] is None
     assert out["retention"]["has_initial"] is True
+    assert out["mode_decode_input_acc"] == 0.5
+    assert out["mode_decode"]["best_module"] == "Core-1"
     args = build_parser().parse_args(["inspect-run", str(tmp_path)])
     assert args.cmd == "inspect-run"
     assert run_inspect(tmp_path) == 0
