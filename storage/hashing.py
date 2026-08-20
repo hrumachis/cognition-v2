@@ -66,15 +66,10 @@ def complete_state_hash(kernel: Any) -> str:
                 "sphere_neighbors": getattr(cfg, "sphere_neighbors", 8),
                 "sphere_geometry": getattr(cfg, "sphere_geometry", "fibonacci-v1"),
                 "substrate_revision": getattr(cfg, "substrate_revision", "local-sphere-v1"),
-                "flags": dict(sorted(cfg.flags.__dict__.items())),
+                "flags": _hashable_flags(cfg.flags),
                 "plasticity": dict(sorted(cfg.plasticity.__dict__.items())),
                 "routing": dict(sorted(cfg.routing.__dict__.items())),
-                "radial": dict(sorted(cfg.radial.__dict__.items()))
-                if getattr(cfg, "radial", None) is not None
-                else {},
-                "geometry": dict(sorted(cfg.geometry.__dict__.items()))
-                if getattr(cfg, "geometry", None) is not None
-                else {},
+                **_hashable_upgrade_cfg(cfg),
             }
         ),
     )
@@ -182,6 +177,31 @@ def source_hash(root: Path | None = None) -> str:
     return hasher.hexdigest()
 
 
+def _hashable_flags(flags: Any) -> dict:
+    """Drop inactive upgrade flags so default-off hashes match Local-P0."""
+    items = dict(flags.__dict__)
+    if not items.get("radial_timescales"):
+        items.pop("radial_timescales", None)
+    if not items.get("learnable_geometry"):
+        items.pop("learnable_geometry", None)
+    return dict(sorted(items.items()))
+
+
+def _hashable_upgrade_cfg(cfg: Any) -> dict:
+    """Include radial/geometry constants only when the corresponding flag is on."""
+    extra: dict = {}
+    flags = getattr(cfg, "flags", None)
+    if bool(getattr(flags, "radial_timescales", False)):
+        radial = getattr(cfg, "radial", None)
+        if radial is not None:
+            extra["radial"] = dict(sorted(radial.__dict__.items()))
+    if bool(getattr(flags, "learnable_geometry", False)):
+        geometry = getattr(cfg, "geometry", None)
+        if geometry is not None:
+            extra["geometry"] = dict(sorted(geometry.__dict__.items()))
+    return extra
+
+
 def substrate_fingerprint(config: Any) -> dict:
     """Construction fields that define local-sphere physics.
 
@@ -208,6 +228,8 @@ def substrate_fingerprint(config: Any) -> dict:
         geometry = getattr(config, "geometry", None)
         if geometry is not None:
             fp["lr_geom"] = float(geometry.lr_geom)
+            fp["knn_recompute_every"] = int(getattr(geometry, "knn_recompute_every", 8))
+            fp["knn_algorithm"] = str(getattr(geometry, "knn_algorithm", "exact_knn_v1"))
     return fp
 
 

@@ -16,6 +16,8 @@ GEOMETRY_FIBONACCI_V1 = "fibonacci-v1"
 DEFAULT_NEIGHBORS = 8
 SUBSTRATE_LOCAL_V1 = "local-sphere-v1"
 SUBSTRATE_DENSE_V1 = "dense-sphere-v1"
+EXACT_KNN_V1 = "exact_knn_v1"
+DEFAULT_KNN_RECOMPUTE_EVERY = 8
 
 
 def fibonacci_sphere_coords(n: int) -> torch.Tensor:
@@ -35,8 +37,20 @@ def fibonacci_sphere_coords(n: int) -> torch.Tensor:
     return coords / coords.norm(dim=1, keepdim=True).clamp(min=1e-12)
 
 
-def nearest_neighbors(coords: torch.Tensor, k: int) -> torch.Tensor:
-    """For each point, K nearest others. Shape [N, K], int64. K is capped at N-1."""
+def nearest_neighbors(
+    coords: torch.Tensor,
+    k: int,
+    algorithm: str = EXACT_KNN_V1,
+) -> torch.Tensor:
+    """K nearest others for each point. Shape [N, K], int64. K is capped at N-1.
+
+    `exact_knn_v1` builds a temporary N×N cosine matrix. That allocation is
+    not a trainable tensor. Callers must not invoke this every activation
+    when N is large; NeuralSphere rebuilds topology every
+    `knn_recompute_every` geometry steps.
+    """
+    if algorithm != EXACT_KNN_V1:
+        raise ValueError(f"unknown knn algorithm {algorithm!r}")
     n = int(coords.shape[0])
     k = min(int(k), max(0, n - 1))
     if k <= 0:
@@ -44,7 +58,18 @@ def nearest_neighbors(coords: torch.Tensor, k: int) -> torch.Tensor:
     sim = coords.to(torch.float64) @ coords.to(torch.float64).T
     sim.fill_diagonal_(-1.0e9)
     _, idx = torch.topk(sim, k, dim=1, largest=True)
+    del sim
     return idx.to(torch.int64)
+
+
+def neighbor_identity_turnover(old: torch.Tensor, new: torch.Tensor) -> float:
+    """Fraction of previous neighbor identities that are gone. 0 = identical sets."""
+    if old.numel() == 0 or new.numel() == 0:
+        return 0.0
+    if old.shape != new.shape:
+        return 1.0
+    kept = (old.unsqueeze(2) == new.unsqueeze(1)).any(dim=2).to(torch.float64)
+    return float(1.0 - kept.mean().item())
 
 
 def unit_normalize(coords: torch.Tensor) -> torch.Tensor:

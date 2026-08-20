@@ -61,6 +61,10 @@ def main(argv: list[str] | None = None) -> int:
         "confirm-local-p1",
         help="matched local-sphere P vs F prediction (lr_pred stays 0.001); windowed MSE + fresh-state transfer",
     )
+    sub.add_parser(
+        "compare-upgrade",
+        help="matched B/R/G upgrade arms (baseline vs radial-only vs geometry-only); lr_pred stays 0.001",
+    )
     args = parser.parse_args(argv)
     if args.cmd == "run":
         return run_protocol(args.protocol)
@@ -94,6 +98,10 @@ def main(argv: list[str] | None = None) -> int:
         from experiments.local_p1_confirm import run_confirmation
 
         return run_confirmation()
+    if args.cmd == "compare-upgrade":
+        from experiments.upgrade_compare import run_comparison
+
+        return run_comparison()
     return 2
 
 
@@ -149,7 +157,11 @@ def _radial_from_protocol(spec: Dict[str, Any]) -> RadialTimescales:
 
 def _geometry_from_protocol(spec: Dict[str, Any]) -> LearnableGeometryConfig:
     raw = spec.get("geometry") or {}
-    return LearnableGeometryConfig(lr_geom=float(raw.get("lr_geom", 1.0e-4)))
+    return LearnableGeometryConfig(
+        lr_geom=float(raw.get("lr_geom", 1.0e-4)),
+        knn_recompute_every=int(raw.get("knn_recompute_every", 8)),
+        knn_algorithm=str(raw.get("knn_algorithm", "exact_knn_v1")),
+    )
 
 
 def _routing_from_protocol(spec: Dict[str, Any]) -> RoutingConfig:

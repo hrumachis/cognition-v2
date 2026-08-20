@@ -9,7 +9,9 @@ from kernel.permissions import Field
 from kernel.routing import RoutingConfig
 from substrate.plasticity import PlasticityConfig
 from substrate.sphere_geometry import (
+    DEFAULT_KNN_RECOMPUTE_EVERY,
     DEFAULT_NEIGHBORS,
+    EXACT_KNN_V1,
     GEOMETRY_FIBONACCI_V1,
     SUBSTRATE_LOCAL_V1,
 )
@@ -54,8 +56,9 @@ class RadialTimescales:
 
     CORE structure changes slowly. MIDDLE is the configured rate (durable).
     OUTER overwrites and learns faster (current context). PROGRAM uses MIDDLE.
-    Scales multiply `OrganismConfig.leak` and `PlasticityConfig` rates.
-    They do not replace `lr_pred`.
+    Scales multiply `OrganismConfig.leak` and plasticity *learning* rates
+    (`lr_pred`, `lr_hebb`, …). They do not replace `lr_pred`, and they do
+    not scale `hebb_decay` (that would make the decay term ~s²).
     """
 
     core_leak_scale: float = 0.25
@@ -82,9 +85,16 @@ class RadialTimescales:
 
 @dataclass
 class LearnableGeometryConfig:
-    """Slow local motion of sphere coordinates. Used only when flagged."""
+    """Slow local motion of sphere *surface* coordinates. Used only when flagged.
+
+    This is angular reorganization on the unit sphere, not learnable radial
+    depth. Topology rebuild uses exact_knn_v1 (temporary N×N similarity)
+    every `knn_recompute_every` geometry steps, not every activation.
+    """
 
     lr_geom: float = 1.0e-4
+    knn_recompute_every: int = DEFAULT_KNN_RECOMPUTE_EVERY
+    knn_algorithm: str = EXACT_KNN_V1
 
 
 @dataclass
@@ -141,7 +151,6 @@ class OrganismConfig:
         cfg.lr_r *= scale
         cfg.lr_recon *= scale
         cfg.lr_hebb *= scale
-        cfg.hebb_decay *= scale
         cfg.homeostatic_rate *= scale
         cfg.lr_goal_actuator *= scale
         return cfg

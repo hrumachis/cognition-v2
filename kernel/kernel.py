@@ -124,6 +124,8 @@ class Kernel:
             sphere_geometry=self.config.sphere_geometry,
             learnable_geometry=bool(self.flags.learnable_geometry),
             lr_geom=self.config.geometry_lr_for(field),
+            knn_recompute_every=int(self.config.geometry.knn_recompute_every),
+            knn_algorithm=str(self.config.geometry.knn_algorithm),
         )
 
     # ------------------------------------------------------------------

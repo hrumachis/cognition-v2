@@ -12,7 +12,9 @@ Each sphere places \(N\) points on a unit sphere (deterministic Fibonacci
 set). Point \(i\) has a self-weight and \(K\) nearest neighbors, never
 including itself. Coordinates stay construction physics unless
 `learnable_geometry` is on (`docs/BLUEPRINT_UPGRADE.md`). That flag
-defaults off.
+defaults off. Learned geometry is surface motion plus periodic
+`exact_knn_v1` (temporary \(N\times N\) similarity, default every 8
+geometry steps). It is not radial depth.
 
 \[
 H_i(t+1) = f\bigl(H_i(t),\; H_{\mathcal N(i)}(t),\; x_i(t)\bigr)

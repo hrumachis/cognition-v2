@@ -1,0 +1,24 @@
+{
+  "lr_pred": 0.001,
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "ticks": 200,
+  "n_pairs": 3,
+  "mean_delta_R": 0.05665617008307708,
+  "mean_delta_G": -0.000140785454195,
+  "positive_R": 3,
+  "positive_G": 1,
+  "mean_mse_B": 1.2946605248255032,
+  "mean_mse_R": 1.2213103406365209,
+  "mean_mse_G": 1.2948438648096332,
+  "mean_turnover_B": 0.0,
+  "mean_turnover_G": 0.0018624999999999892,
+  "source_hash": "6a69e68b477eacc27e4f5457728f67d9b86513eb4533e2e5e334d99ce37b26d3",
+  "created_utc": "2026-08-20T04:53:00.807220+00:00",
+  "question": "Do radial-only timescales and geometry-only surface motion each change the local-P1 prediction baseline without being combined?",
+  "method": "matched B/R/G on local-sphere-v1; same seed/stream; lr_pred=0.001; B flags off; R radial_timescales only; G learnable_geometry only; exact_knn_v1 periodic",
+  "not_confirmed": true
+}

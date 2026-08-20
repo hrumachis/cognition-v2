@@ -12,15 +12,19 @@ import torch
 
 from kernel.errors import SubstrateMismatch
 from kernel.permissions import Field, Origin
+from main import config_from_protocol, load_protocol
 from organism import FeatureFlags, Organism
 from organism.config import tiny_config
 from storage.hashing import complete_state_hash, substrate_config_hash, substrate_fingerprint
+from substrate.binary_vm import FIELD_MIDDLE, TYPE_SPHERE, Instruction, Opcode
 from substrate.module import PlasticityContext
 from substrate.plasticity import PlasticityConfig
 from substrate.sphere import NeuralSphere
 from substrate.sphere_geometry import (
     DEFAULT_NEIGHBORS,
+    EXACT_KNN_V1,
     GEOMETRY_FIBONACCI_V1,
+    neighbor_identity_turnover,
     remap_neighbor_weights,
 )
 
@@ -220,3 +224,171 @@ def test_upgrade_is_not_a_faculty_package():
     root = Path(__file__).resolve().parents[1]
     for name in ("logic", "memory", "strategy", "world_model", "goal_manager"):
         assert not (root / name).exists()
+
+
+def test_hebb_decay_is_not_field_scaled():
+    cfg = tiny_config(
+        0,
+        flags=FeatureFlags(radial_timescales=True, plasticity=True),
+        plasticity=PlasticityConfig(enabled=True, lr_hebb=0.01, hebb_decay=1.0e-4),
+    )
+    org = Organism(cfg)
+    core = org.kernel.registry.require("Core-0")
+    outer = org.kernel.registry.require("Input")
+    assert core._plasticity.config.hebb_decay == pytest.approx(1.0e-4)
+    assert outer._plasticity.config.hebb_decay == pytest.approx(1.0e-4)
+    assert core._plasticity.config.lr_hebb < outer._plasticity.config.lr_hebb
+
+
+def test_exact_knn_is_periodic(monkeypatch):
+    calls = {"n": 0}
+    orig = nearest_neighbors_from_sphere()
+
+    def wrapped(*args, **kwargs):
+        calls["n"] += 1
+        return orig(*args, **kwargs)
+
+    monkeypatch.setattr("substrate.sphere.nearest_neighbors", wrapped)
+    sphere = _sphere(16, seed=6, learnable_geometry=True, lr_geom=0.1, knn_recompute_every=8)
+    sphere.H = torch.ones(sphere.n_points)
+    for _ in range(16):
+        sphere._update_geometry()
+    assert calls["n"] == 2
+    assert sphere.knn_algorithm == EXACT_KNN_V1
+
+
+def nearest_neighbors_from_sphere():
+    from substrate.sphere import nearest_neighbors as impl
+
+    return impl
+
+
+def test_anticorrelated_neighbors_repel():
+    sphere = _sphere(16, seed=2, learnable_geometry=True, lr_geom=0.5)
+    src = 0
+    nbr = int(sphere.neighbors[src, 0].item())
+    before = float((sphere.coords[src] * sphere.coords[nbr]).sum())
+    sphere.H.zero_()
+    sphere.H[src] = 1.0
+    sphere.H[nbr] = -1.0
+    sphere._update_geometry()
+    after = float((sphere.coords[src] * sphere.coords[nbr]).sum())
+    assert after < before
+
+
+def test_geometry_evolution_is_deterministic():
+    def roll() -> str:
+        org = Organism(
+            tiny_config(
+                11,
+                flags=FeatureFlags(learnable_geometry=True, plasticity=True),
+                plasticity=PlasticityConfig(enabled=True, lr_pred=0.001),
+            )
+        )
+        g = torch.Generator().manual_seed(11)
+        for _ in range(24):
+            org.inject(torch.randn(4, generator=g))
+            org.run_ticks(3)
+        return complete_state_hash(org.kernel)
+
+    assert roll() == roll()
+
+
+def test_neighbor_turnover_metric_and_motion():
+    old = torch.tensor([[1, 2, 3], [0, 2, 3]], dtype=torch.int64)
+    same = old.clone()
+    changed = torch.tensor([[1, 2, 4], [0, 2, 3]], dtype=torch.int64)
+    assert neighbor_identity_turnover(old, same) == 0.0
+    assert neighbor_identity_turnover(old, changed) > 0.0
+    sphere = _sphere(16, seed=8, learnable_geometry=True, lr_geom=0.4, knn_recompute_every=1)
+    start = sphere.neighbors.clone()
+    sphere.H = torch.zeros(sphere.n_points)
+    sphere.H[0] = 1.0
+    sphere.H[int(sphere.neighbors[0, 0])] = 1.0
+    for _ in range(12):
+        sphere._update_geometry()
+    turn = neighbor_identity_turnover(start, sphere.neighbors)
+    assert 0.0 <= turn <= 1.0
+
+
+def test_protocol_parses_custom_radial_and_knn_constants():
+    spec = {
+        "seed": 0,
+        "features": {"radial_timescales": True, "learnable_geometry": True, "plasticity": True},
+        "radial": {"core_lr_scale": 0.05, "outer_leak_scale": 3.0},
+        "geometry": {"lr_geom": 2.0e-4, "knn_recompute_every": 4, "knn_algorithm": "exact_knn_v1"},
+        "plasticity": {"lr_pred": 0.001},
+    }
+    cfg = config_from_protocol(spec)
+    assert cfg.radial.core_lr_scale == pytest.approx(0.05)
+    assert cfg.radial.outer_leak_scale == pytest.approx(3.0)
+    assert cfg.geometry.lr_geom == pytest.approx(2.0e-4)
+    assert cfg.geometry.knn_recompute_every == 4
+    assert cfg.geometry.knn_algorithm == EXACT_KNN_V1
+
+
+def test_workbench_clone_and_resize_with_upgrade_flags():
+    org = Organism(
+        tiny_config(
+            0,
+            flags=FeatureFlags(
+                radial_timescales=True,
+                learnable_geometry=True,
+                workbench_create=True,
+                workbench_clone=True,
+                workbench_resize=True,
+            ),
+        )
+    )
+    created = org.kernel.submit_workbench(
+        Instruction(Opcode.CREATE, (TYPE_SPHERE, 8, FIELD_MIDDLE))
+    )
+    assert created.ok, created.detail
+    src = org.kernel.registry.get(int(created.created_id))
+    assert src.learnable_geometry is True
+    assert src.leak == pytest.approx(org.config.leak_for(Field.MIDDLE))
+    cloned = org.kernel.submit_workbench(Instruction(Opcode.CLONE, (src.id,)))
+    assert cloned.ok, cloned.detail
+    clone = org.kernel.registry.get(int(cloned.created_id))
+    assert clone.learnable_geometry is True
+    assert torch.equal(clone.coords, src.coords)
+    resized = org.kernel.submit_workbench(Instruction(Opcode.RESIZE, (src.id, 16)))
+    assert resized.ok, resized.detail
+    after = org.kernel.registry.get(src.id)
+    assert after.n_points == 16
+    assert after.learnable_geometry is True
+    assert after.coords.shape == (16, 3)
+    assert after.knn_algorithm == EXACT_KNN_V1
+
+
+def test_default_off_local_p1_twins_and_v2_008_b_match():
+    def _roll(seed: int) -> str:
+        org = Organism(
+            tiny_config(
+                seed,
+                flags=FeatureFlags(plasticity=True),
+                plasticity=PlasticityConfig(enabled=True, lr_pred=0.001),
+            )
+        )
+        g = torch.Generator().manual_seed(seed + 3)
+        for _ in range(6):
+            org.inject(torch.randn(4, generator=g))
+            org.run_ticks(4)
+        return complete_state_hash(org.kernel)
+
+    assert _roll(5) == _roll(5)
+    p = config_from_protocol(load_protocol(Path("experiments") / "v2-007-P.yaml"))
+    b = config_from_protocol(load_protocol(Path("experiments") / "v2-008-B.yaml"))
+    r = config_from_protocol(load_protocol(Path("experiments") / "v2-008-R.yaml"))
+    g = config_from_protocol(load_protocol(Path("experiments") / "v2-008-G.yaml"))
+    assert p.plasticity.lr_pred == b.plasticity.lr_pred == 0.001
+    assert p.flags.radial_timescales is False
+    assert p.flags.learnable_geometry is False
+    assert b.flags.radial_timescales is False
+    assert b.flags.learnable_geometry is False
+    assert r.flags.radial_timescales is True
+    assert r.flags.learnable_geometry is False
+    assert g.flags.radial_timescales is False
+    assert g.flags.learnable_geometry is True
+    assert g.geometry.knn_algorithm == EXACT_KNN_V1
+    assert complete_state_hash(Organism(p).kernel) == complete_state_hash(Organism(b).kernel)

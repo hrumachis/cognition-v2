@@ -18,7 +18,9 @@ from kernel.sockets import ENV_OUTPUT, SOCKET_ACCESS, Access
 from substrate.module import ActivationContext, Module, PlasticityContext
 from substrate.plasticity import LocalPlasticity, PlasticityConfig, _clip
 from substrate.sphere_geometry import (
+    DEFAULT_KNN_RECOMPUTE_EVERY,
     DEFAULT_NEIGHBORS,
+    EXACT_KNN_V1,
     GEOMETRY_FIBONACCI_V1,
     build_geometry,
     geometry_step,
@@ -95,6 +97,8 @@ class NeuralSphere(Module):
         sphere_geometry: str = GEOMETRY_FIBONACCI_V1,
         learnable_geometry: bool = False,
         lr_geom: float = 1.0e-4,
+        knn_recompute_every: int = DEFAULT_KNN_RECOMPUTE_EVERY,
+        knn_algorithm: str = EXACT_KNN_V1,
     ) -> None:
         super().__init__(
             module_id,
@@ -117,6 +121,9 @@ class NeuralSphere(Module):
         self.sphere_neighbors = int(sphere_neighbors)
         self.learnable_geometry = bool(learnable_geometry)
         self.lr_geom = float(lr_geom) if self.learnable_geometry else 0.0
+        self.knn_recompute_every = max(1, int(knn_recompute_every))
+        self.knn_algorithm = knn_algorithm
+        self._geom_steps = 0
         coords, neighbors = build_geometry(n_points, self.sphere_neighbors, sphere_geometry)
         self.coords = coords.to(device=device, dtype=dtype)
         self.neighbors = neighbors.to(device=device)
@@ -430,20 +437,24 @@ class NeuralSphere(Module):
         self._hhat_due = None
 
     def _update_geometry(self) -> None:
-        """Move coords on the unit sphere; recompute KNN; remap local weights."""
+        """Move surface coords; rebuild exact KNN on a schedule; remap weights."""
         if not self.learnable_geometry or self.lr_geom <= 0:
             return
         old_nb = self.neighbors
         new_coords = geometry_step(self.coords, old_nb, self.H, self.lr_geom)
-        new_nb = nearest_neighbors(new_coords, self.sphere_neighbors)
-        if new_nb.device != old_nb.device:
-            new_nb = new_nb.to(device=old_nb.device)
-        if new_nb.shape != old_nb.shape or not torch.equal(new_nb, old_nb):
-            self.W_h_local = remap_neighbor_weights(old_nb, new_nb, self.W_h_local)
-            self.W_pred_local = remap_neighbor_weights(old_nb, new_nb, self.W_pred_local)
-            self.neighbors = new_nb
-            self.k_neighbors = int(new_nb.shape[1])
-            self.normalize_local_recurrence()
+        self._geom_steps += 1
+        if self._geom_steps % self.knn_recompute_every == 0:
+            new_nb = nearest_neighbors(
+                new_coords, self.sphere_neighbors, algorithm=self.knn_algorithm
+            )
+            if new_nb.device != old_nb.device:
+                new_nb = new_nb.to(device=old_nb.device)
+            if new_nb.shape != old_nb.shape or not torch.equal(new_nb, old_nb):
+                self.W_h_local = remap_neighbor_weights(old_nb, new_nb, self.W_h_local)
+                self.W_pred_local = remap_neighbor_weights(old_nb, new_nb, self.W_pred_local)
+                self.neighbors = new_nb
+                self.k_neighbors = int(new_nb.shape[1])
+                self.normalize_local_recurrence()
         self.coords = new_coords
 
     def reset_state(self) -> None:
@@ -563,6 +574,10 @@ class NeuralSphere(Module):
         tensors = super().state_tensors()
         if self.learnable_geometry:
             tensors["neighbors"] = self.neighbors
+            if self._geom_steps:
+                tensors["_geom_steps"] = torch.tensor(
+                    [self._geom_steps], device=self.device, dtype=self.dtype
+                )
         if self._last_input is not None:
             tensors["_last_input"] = self._last_input
         if self._open_prediction is not None:
@@ -619,6 +634,7 @@ class NeuralSphere(Module):
         packed.pop("W_x", None)
         packed.pop("W_pred", None)
         neighbors = packed.pop("neighbors", None)
+        geom_steps = packed.pop("_geom_steps", None)
         super().load_tensors(packed)
         if neighbors is not None:
             self.neighbors = neighbors.to(device=self.device, dtype=torch.int64)
@@ -636,5 +652,7 @@ class NeuralSphere(Module):
             self._act_H = act_h.to(device=self.device, dtype=self.dtype)
         if act_eps is not None:
             self._act_eps = act_eps.to(device=self.device, dtype=self.dtype)
+        if geom_steps is not None:
+            self._geom_steps = int(torch.as_tensor(geom_steps).reshape(-1)[0].item())
         if self.W_r is not None:
             self.is_router = True

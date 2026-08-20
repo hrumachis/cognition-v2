@@ -101,9 +101,12 @@ See `docs/PHASE4B_RESULTS.md`.
 
 The blueprint upgrade (`docs/BLUEPRINT_UPGRADE.md`) is **not** a numbered
 phase. `radial_timescales` and `learnable_geometry` default off. Local-P0
-is frozen; Local-P1 is the local-sphere learning baseline. Do not treat
+is frozen; Local-P1 is the local-sphere learning baseline. Measure
+baseline vs radial-only vs geometry-only (`python main.py compare-upgrade`);
+do not enable both flags together until each arm is known. Do not treat
 an unconfirmed upgrade run as Local-P2. Do not tune `lr_pred`. No
-GoalManager.
+GoalManager. `blueprint.md` is the founding thesis;
+`upgrade-blueprint.md` is only a pointer.
 
 ## External measurements (not kernel rewards)
 

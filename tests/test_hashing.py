@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import torch
 
+from kernel.config import RadialTimescales
 from kernel.routing import RoutingConfig
-from organism import Organism
+from organism import FeatureFlags, Organism
 from organism.config import tiny_config
 from storage.hashing import complete_state_hash, tensor_hex
 
@@ -50,6 +51,22 @@ def test_hash_includes_routing_config():
     assert complete_state_hash(fixed.kernel) != complete_state_hash(pred.kernel)
     assert complete_state_hash(sparse.kernel) != complete_state_hash(state.kernel)
     assert complete_state_hash(sparse.kernel) != complete_state_hash(fixed.kernel)
+
+
+def test_inactive_upgrade_config_is_omitted_from_state_hash():
+    a = Organism(tiny_config(3))
+    b = Organism(tiny_config(3, radial=RadialTimescales(core_lr_scale=0.5)))
+    assert complete_state_hash(a.kernel) == complete_state_hash(b.kernel)
+    on_a = Organism(tiny_config(3, flags=FeatureFlags(radial_timescales=True)))
+    on_b = Organism(
+        tiny_config(
+            3,
+            flags=FeatureFlags(radial_timescales=True),
+            radial=RadialTimescales(core_lr_scale=0.5),
+        )
+    )
+    assert complete_state_hash(on_a.kernel) != complete_state_hash(on_b.kernel)
+    assert complete_state_hash(on_a.kernel) != complete_state_hash(a.kernel)
 
 
 def test_hash_includes_undrained_outputs():

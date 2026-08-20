@@ -1,0 +1,15 @@
+{
+  "name": "upg-2-B",
+  "phase": "upgrade",
+  "seed": 2,
+  "source_hash": "6a69e68b477eacc27e4f5457728f67d9b86513eb4533e2e5e334d99ce37b26d3",
+  "protocol_hash": "25587ab08f444d43069e47b82b0fd63be7e03388f02ff10c6dcc924c2c82a91d",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "08defc6126e918997bd61b2e105c7889dc7634a7675f0ebf08ef58226c04554d",
+  "end_state_hash": "00b73dc075f0c3cf89c1d405e860fb643a092eb89b9ec941b8c5e5069d629a40",
+  "end_trace_hash": "c3a5306c6498c25eef655fb30221746ff721128ab6f7e0ba8edd8811b4ff37b0",
+  "clock": 1201,
+  "created_utc": "2026-08-20T04:51:59.109417+00:00"
+}

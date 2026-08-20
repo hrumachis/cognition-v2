@@ -1,0 +1,31 @@
+# Upgrade arm R — radial timescales only. lr_pred stays 0.001.
+name: v2-008-R
+phase: upgrade
+seed: 42
+ticks: 20000
+inner_ticks: 6
+organism:
+  cores: [100, 100, 100]
+  middles: [200, 200, 500, 500]
+  input_size: 100
+  output_size: 100
+  meta_size: 100
+  max_middle: 10
+features:
+  plasticity: true
+  learned_routing: false
+  workbench_create: false
+  radial_timescales: true
+  learnable_geometry: false
+plasticity:
+  lr_pred: 0.001
+  lr_r: 0
+  lr_recon: 0
+  lr_hebb: 0
+  homeostatic_rate: 0
+routing:
+  mode: fixed
+environment:
+  type: signal_prediction
+  period: 4
+  length: 20000

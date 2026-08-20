@@ -4,7 +4,7 @@ A minimal computational organism that can construct its own cognitive organizati
 
 The kernel is physics: signals, spheres, time, persistence, resources, external sockets, and an immutable Module Workbench. Abstraction, logic, memory types, world models, strategy, personality, and goals are not installed as faculties.
 
-See `blueprint.md` for the founding decisions, `docs/BLUEPRINT_UPGRADE.md` for the optional radial-timescale / learnable-geometry upgrade (flags default off), and `docs/` for architecture, invariants, and the scientific protocol.
+See `blueprint.md` for the founding thesis, `docs/BLUEPRINT_UPGRADE.md` for the optional surface-geometry / timescale-band upgrade (flags default off; enable one at a time), and `docs/` for architecture, invariants, and the scientific protocol.
 
 ## Setup
 
@@ -24,6 +24,7 @@ python main.py transfer-phase1
 python main.py compare-phase2
 python main.py compare-phase3
 python main.py compare-phase4
+python main.py compare-upgrade
 pytest
 ```
 
@@ -84,6 +85,15 @@ F frozen actuator, R exploration only, A goal-relative update. The
 claim is A>R. `lr_pred` still `0.001`. No GoalManager. Results:
 `docs/PHASE4B_RESULTS.md`. The local rule reaches when H is
 `[pos, target]`; the organism still does not (A vs R tied).
+
+The blueprint upgrade (`docs/BLUEPRINT_UPGRADE.md`, `docs/UPGRADE_COMPARE.md`)
+is not a numbered phase. Baseline vs radial-only vs geometry-only:
+
+```bash
+python main.py compare-upgrade
+```
+
+`lr_pred` still `0.001`. Do not enable both flags on one arm.
 
 ## Phase 0 must pass first
 
