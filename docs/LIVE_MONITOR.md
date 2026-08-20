@@ -20,7 +20,8 @@ python main.py run experiments/v2-008-R.yaml
 python main.py run experiments/v2-008-R.yaml --live
 python main.py run experiments/v2-008-R.yaml --live --every 10 --verbose
 python main.py run experiments/v2-008-R.yaml --ticks 1000 --live
-python main.py compare-upgrade --seeds 1,2,3 --ticks 5000 --live --every 50
+python main.py compare-upgrade --seeds 1,2,3 --ticks 5000 --checkpoint-every 250 --live --every 50
+python main.py compare-upgrade --resume experiments/runs/upgrade-compare-...
 ```
 
 Activity deltas use cumulative `signal_count` and per-module

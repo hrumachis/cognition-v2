@@ -41,36 +41,136 @@ def run_comparison(
     live: bool = False,
     every: int = 50,
     verbose: bool = False,
+    resume: Optional[Path] = None,
+    checkpoint_every: int = 0,
 ) -> int:
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    out_root = Path("experiments") / "runs" / f"upgrade-compare-{stamp}"
-    out_root.mkdir(parents=True, exist_ok=True)
+    from experiments.resume import (
+        ExperimentInterrupted,
+        atomic_write_json,
+        live_dir,
+        resolve_run_dir,
+        resume_command,
+    )
+
     src_hash = source_hash()
     templates = {arm["name"]: load_protocol(arm["path"]) for arm in ARMS}
-    seed_list = list(seeds or CONFIRM_SEEDS)
+    inner = int(templates["B"].get("inner_ticks", 6))
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    out_root = Path("experiments") / "runs" / f"upgrade-compare-{stamp}"
     online_rows: List[Dict[str, Any]] = []
     window_rows: List[Dict[str, Any]] = []
+    completed: List[str] = []
+    if resume is not None:
+        out_root = resolve_run_dir(resume)
+        meta = json.loads((live_dir(out_root) / "resume.json").read_text(encoding="utf-8"))
+        seed_list = list(meta.get("seeds") or list(seeds or CONFIRM_SEEDS))
+        n_ticks = int(meta.get("target_ticks") or ticks or templates["B"].get("ticks", 20000))
+        if seeds is not None and list(seeds) != seed_list:
+            from kernel.errors import ResumeMismatch
+
+            raise ResumeMismatch("resume seeds do not match --seeds")
+        if ticks is not None and int(ticks) != n_ticks:
+            from kernel.errors import ResumeMismatch
+
+            raise ResumeMismatch("resume target_ticks does not match --ticks")
+        completed = list(meta.get("completed") or [])
+        online_rows = list(meta.get("online_rows") or [])
+        window_rows = list(meta.get("window_rows") or [])
+    else:
+        seed_list = list(seeds or CONFIRM_SEEDS)
+        n_ticks = int(ticks) if ticks is not None else int(templates["B"].get("ticks", 20000))
+    proto = protocol_hash(
+        {
+            "kind": "upgrade-compare",
+            "seeds": seed_list,
+            "ticks": n_ticks,
+            "arms": {a["name"]: protocol_hash(templates[a["name"]]) for a in ARMS},
+        }
+    )
+    if resume is not None:
+        if meta.get("source_hash") != src_hash or meta.get("protocol_hash") != proto:
+            from kernel.errors import ResumeMismatch
+
+            raise ResumeMismatch(
+                f"resume source/protocol hash does not match this runtime\n"
+                f"resume source={meta.get('source_hash')}\n"
+                f"runtime source={src_hash}"
+            )
+    out_root.mkdir(parents=True, exist_ok=True)
+
+    def _save_compare(*, current: Optional[Dict[str, Any]] = None) -> None:
+        atomic_write_json(
+            live_dir(out_root) / "resume.json",
+            {
+                "kind": "upgrade-compare",
+                "source_hash": src_hash,
+                "protocol_hash": proto,
+                "seeds": seed_list,
+                "target_ticks": n_ticks,
+                "inner_ticks": inner,
+                "completed": completed,
+                "online_rows": online_rows,
+                "window_rows": window_rows,
+                "current": current,
+            },
+        )
+
+    _save_compare()
+    done = set(completed)
     for seed in seed_list:
+        if all(f"{seed}/{arm['name']}" in done for arm in ARMS) and any(
+            row.get("seed") == seed for row in online_rows
+        ):
+            continue
         pair: Dict[str, Any] = {"seed": seed}
         for arm in ARMS:
             name = arm["name"]
-            report, windows, extras = _execute(
-                templates[name],
-                seed=seed,
-                name=f"upg-{seed}-{name}",
-                out_dir=out_root / "online" / f"{seed}-{name}",
-                source=src_hash,
-                protocol_path=arm["path"],
-                ticks=ticks,
-                live=live,
-                every=every,
-                verbose=verbose,
-                arm=name,
-            )
+            job = f"{seed}/{name}"
+            arm_dir = out_root / "online" / f"{seed}-{name}"
+            if job in done:
+                report_path = arm_dir / "report.json"
+                if report_path.is_file():
+                    prior = json.loads(report_path.read_text(encoding="utf-8"))
+                    pair.update(_arm_fields(name, prior, prior.get("metrics") or {}))
+                continue
+            try:
+                report, windows, extras = _execute(
+                    templates[name],
+                    seed=seed,
+                    name=f"upg-{seed}-{name}",
+                    out_dir=arm_dir,
+                    source=src_hash,
+                    protocol_path=arm["path"],
+                    ticks=n_ticks,
+                    live=live,
+                    every=every,
+                    verbose=verbose,
+                    arm=name,
+                    checkpoint_every=checkpoint_every,
+                    on_checkpoint=lambda step, s=seed, n=name, d=arm_dir: _save_compare(
+                        current={
+                            "seed": s,
+                            "arm": n,
+                            "step": step,
+                            "out_dir": str(d),
+                        }
+                    ),
+                )
+            except ExperimentInterrupted:
+                _save_compare(
+                    current={"seed": seed, "arm": name, "out_dir": str(arm_dir)}
+                )
+                print(f"Saved:\n{live_dir(out_root) / 'resume.json'}")
+                print(f"Resume with:\n  {resume_command(out_root, kind='upgrade-compare')}")
+                return 130
             pair.update(_arm_fields(name, report, extras))
             window_rows.append({"seed": seed, "arm": name, **windows})
+            completed.append(job)
+            done.add(job)
+            _save_compare()
         pair["delta_R"] = _delta(float(pair["mse_B"]), float(pair["mse_R"]))
         pair["delta_G"] = _delta(float(pair["mse_B"]), float(pair["mse_G"]))
+        online_rows = [row for row in online_rows if row.get("seed") != seed]
         online_rows.append(pair)
         print(
             json.dumps(
@@ -94,7 +194,7 @@ def run_comparison(
     summary = {
         "lr_pred": LR_PRED,
         "seeds": seed_list,
-        "ticks": ticks,
+        "ticks": n_ticks,
         "n_pairs": len(online_rows),
         "mean_delta_R": _mean(r["delta_R"] for r in online_rows),
         "mean_delta_G": _mean(r["delta_G"] for r in online_rows),
@@ -147,6 +247,8 @@ def _execute(
     every: int = 50,
     verbose: bool = False,
     arm: str = "",
+    checkpoint_every: int = 0,
+    on_checkpoint: Any = None,
 ) -> tuple[Dict[str, Any], Dict[str, float], Dict[str, float]]:
     spec = copy.deepcopy(template)
     spec["seed"] = seed
@@ -173,11 +275,44 @@ def _execute(
     inner = int(spec.get("inner_ticks", 6))
     start_hash = complete_state_hash(organism.kernel)
     sat_series = {"core": [], "middle": [], "outer": []}
+    start_step = 0
+    skip_reset = False
+    metrics_prior: list = []
+    mses_prior: list = []
+    from experiments.resume import live_dir as _live_dir
+    from experiments.resume import load_experiment, save_experiment, ExperimentInterrupted
+
+    arm_live = _live_dir(out_dir) / "resume.json"
+    if arm_live.is_file():
+        from storage.hashing import substrate_config_hash as _sub_hash
+
+        loaded = load_experiment(
+            out_dir,
+            organism=organism,
+            env=env,
+            expected={
+                "source_hash": source,
+                "protocol_hash": protocol_hash(spec),
+                "substrate_config_hash": _sub_hash(cfg),
+                "seed": seed,
+                "arm": arm or name,
+                "target_ticks": n_ticks,
+                "inner_ticks": inner,
+            },
+        )
+        start_step = int(loaded["completed_step"])
+        skip_reset = True
+        metrics_prior = list(loaded["metrics_rows"])
+        mses_prior = list(loaded["step_mses"])
+        sat_series = loaded.get("sat_series") or sat_series
+        start_hash = str(loaded.get("start_hash") or start_hash)
 
     def _on_step(org: Organism, _step: int) -> None:
         snap = field_activity(org)
         for field_name in sat_series:
-            sat_series[field_name].append(float(snap[f"{field_name}_saturation_frac"]))
+            sat_series.setdefault(field_name, []).append(
+                float(snap[f"{field_name}_saturation_frac"])
+            )
 
     monitor = None
     if live:
@@ -190,9 +325,54 @@ def _execute(
             seed=seed,
             arm=arm or name,
         )
-    metrics_rows, step_mses = simulate_windowed(
-        organism, env, n_ticks, inner, on_step=_on_step, live=monitor
-    )
+        if skip_reset:
+            monitor._last_signal_count = int(organism.kernel.resources.signal_count)
+            for module in organism.kernel.registry:
+                monitor._last_activation_counts[module.id] = int(
+                    getattr(module, "_activation_count", 0)
+                )
+
+    def _ckpt(completed: int, rows: list, mses: list) -> None:
+        save_experiment(
+            out_dir,
+            organism=organism,
+            env=env,
+            completed_step=completed,
+            target_ticks=n_ticks,
+            inner_ticks=inner,
+            metrics_rows=rows,
+            step_mses=mses,
+            sat_series=sat_series,
+            resume_meta={
+                "kind": "upgrade-arm",
+                "source_hash": source,
+                "protocol_hash": protocol_hash(spec),
+                "seed": seed,
+                "arm": arm or name,
+                "start_hash": start_hash,
+            },
+        )
+        print(f"[checkpoint] seed={seed} arm={arm or name} step={completed}/{n_ticks}")
+        if on_checkpoint is not None:
+            on_checkpoint(completed)
+
+    try:
+        metrics_rows, step_mses = simulate_windowed(
+            organism,
+            env,
+            n_ticks,
+            inner,
+            on_step=_on_step,
+            live=monitor,
+            start_step=start_step,
+            skip_reset=skip_reset,
+            metrics_rows=metrics_prior,
+            step_mses=mses_prior,
+            checkpoint_every=checkpoint_every,
+            checkpoint_fn=_ckpt,
+        )
+    except ExperimentInterrupted:
+        raise
     extras = _field_extras(organism, sat_series)
     report = write_run(
         out_dir=out_dir,

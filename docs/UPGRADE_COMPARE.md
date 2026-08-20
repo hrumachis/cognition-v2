@@ -31,7 +31,8 @@ Questions (the interesting ones — different \(\tau\) by field is *imposed*):
 
 ```bash
 python main.py compare-upgrade
-python main.py compare-upgrade --seeds 1,2,3 --ticks 5000 --live --every 50
+python main.py compare-upgrade --seeds 1,2,3 --ticks 5000 --checkpoint-every 250 --live --every 50
+python main.py compare-upgrade --resume experiments/runs/upgrade-compare-...
 python main.py run experiments/v2-008-B.yaml
 python main.py run experiments/v2-008-R.yaml --live --ticks 1000
 python main.py run experiments/v2-008-G.yaml

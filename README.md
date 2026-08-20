@@ -92,7 +92,7 @@ is not a numbered phase. Baseline vs radial-only vs geometry-only:
 
 ```bash
 python main.py compare-upgrade
-python main.py compare-upgrade --seeds 1,2,3 --ticks 5000 --live --every 50
+python main.py compare-upgrade --seeds 1,2,3 --ticks 5000 --checkpoint-every 250 --live --every 50
 ```
 
 `lr_pred` still `0.001`. Do not enable both flags on one arm.

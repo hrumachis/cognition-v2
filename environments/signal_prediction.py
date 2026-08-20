@@ -100,3 +100,38 @@ class SignalPredictionEnv(Environment):
             "prediction_mse": mse,
             "prediction_mse_tail": tail_mse,
         }
+
+    def dump_state(self) -> Dict[str, Any]:
+        data = super().dump_state()
+        data.update(
+            {
+                "period": int(self.period),
+                "length": int(self.length),
+                "sequence_seed": self.sequence_seed,
+                "rotate": int(self.rotate),
+                "cycle": [int(x) for x in self._cycle],
+                "last_index": int(self._last_index),
+                "last_obs": None
+                if self._last_obs is None
+                else self._last_obs.detach().cpu().clone(),
+                "prediction_se": [float(x) for x in self.prediction_se],
+            }
+        )
+        return data
+
+    def load_state(self, data: Dict[str, Any]) -> None:
+        super().load_state(data)
+        self.period = int(data.get("period", self.period))
+        self.length = int(data.get("length", self.length))
+        self.sequence_seed = data.get("sequence_seed", self.sequence_seed)
+        self.rotate = int(data.get("rotate", self.rotate))
+        cycle = data.get("cycle")
+        if cycle is not None:
+            self._cycle = [int(x) for x in cycle]
+        self._last_index = int(data.get("last_index", self._last_index))
+        obs = data.get("last_obs")
+        if obs is None:
+            self._last_obs = None
+        else:
+            self._last_obs = torch.as_tensor(obs).flatten().to(dtype=torch.float32)
+        self.prediction_se = [float(x) for x in (data.get("prediction_se") or [])]

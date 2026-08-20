@@ -155,53 +155,84 @@ def simulate_windowed(
     inner: int,
     on_step: Optional[Callable[[Organism, int], None]] = None,
     live: Any = None,
+    start_step: int = 0,
+    skip_reset: bool = False,
+    metrics_rows: Optional[list] = None,
+    step_mses: Optional[list] = None,
+    checkpoint_every: int = 0,
+    checkpoint_fn: Optional[Callable[[int, list, list], None]] = None,
 ) -> tuple[list[dict], list[Optional[float]]]:
     last_only = bool(getattr(env, "one_action_per_step", False))
-    obs = env.reset()
-    organism.inject(obs)
-    metrics_rows: list[dict] = []
-    step_mses: list[Optional[float]] = []
-    cursor = 0
+    if skip_reset:
+        metrics_rows = list(metrics_rows or [])
+        step_mses = list(step_mses or [])
+    else:
+        obs = env.reset()
+        organism.inject(obs)
+        metrics_rows = []
+        step_mses = []
+    cursor = len(organism.kernel.traces.prediction_mse_log)
     log = organism.kernel.traces.prediction_mse_log
-    for step_i in range(ticks):
-        outputs = organism.step(inner_ticks=inner)
-        chosen = outputs[-1:] if last_only and outputs else outputs
-        last_events: list[Any] = []
-        last_output = chosen[-1] if chosen else None
-        for payload in chosen:
-            events = env.receive(payload)
-            last_events.extend(events)
-            for event in events:
-                fact = getattr(event, "payload", None)
-                if fact is not None:
-                    organism.inject_state(fact)
-                data = getattr(event, "data", None) or {}
-                if "progress" in data:
-                    organism.apply_actuator_progress(float(data["progress"]))
-        new = log[cursor:]
-        cursor = len(log)
-        step_mse = (sum(new) / len(new)) if new else None
-        step_mses.append(step_mse)
-        row = {"step": step_i, **env.metrics(), "internal_mse_step": step_mse}
-        metrics_rows.append(row)
-        if on_step is not None:
-            on_step(organism, step_i)
-        if live is not None:
-            live.maybe_emit(
-                organism,
-                env,
-                step=step_i,
-                ticks=ticks,
-                output=last_output,
-                events=last_events,
-                internal_mse=step_mse,
-            )
-        if env.done():
-            break
-        nxt = env.observe()
-        if nxt is None:
-            break
-        organism.inject(nxt)
+    completed = int(start_step)
+    in_step = False
+    try:
+        for step_i in range(int(start_step), ticks):
+            in_step = True
+            outputs = organism.step(inner_ticks=inner)
+            chosen = outputs[-1:] if last_only and outputs else outputs
+            last_events: list[Any] = []
+            last_output = chosen[-1] if chosen else None
+            for payload in chosen:
+                events = env.receive(payload)
+                last_events.extend(events)
+                for event in events:
+                    fact = getattr(event, "payload", None)
+                    if fact is not None:
+                        organism.inject_state(fact)
+                    data = getattr(event, "data", None) or {}
+                    if "progress" in data:
+                        organism.apply_actuator_progress(float(data["progress"]))
+            new = log[cursor:]
+            cursor = len(log)
+            step_mse = (sum(new) / len(new)) if new else None
+            step_mses.append(step_mse)
+            row = {"step": step_i, **env.metrics(), "internal_mse_step": step_mse}
+            metrics_rows.append(row)
+            if on_step is not None:
+                on_step(organism, step_i)
+            if live is not None:
+                live.maybe_emit(
+                    organism,
+                    env,
+                    step=step_i,
+                    ticks=ticks,
+                    output=last_output,
+                    events=last_events,
+                    internal_mse=step_mse,
+                )
+            finished = bool(env.done())
+            if not finished:
+                nxt = env.observe()
+                if nxt is None:
+                    finished = True
+                else:
+                    organism.inject(nxt)
+            in_step = False
+            completed = step_i + 1
+            if (
+                checkpoint_fn is not None
+                and int(checkpoint_every) > 0
+                and completed % int(checkpoint_every) == 0
+            ):
+                checkpoint_fn(completed, metrics_rows, step_mses)
+            if finished:
+                break
+    except KeyboardInterrupt:
+        if checkpoint_fn is not None and not in_step and completed > int(start_step):
+            checkpoint_fn(completed, metrics_rows, step_mses)
+        from experiments.resume import ExperimentInterrupted
+
+        raise ExperimentInterrupted(Path("."), "") from None
     return metrics_rows, step_mses
 
 

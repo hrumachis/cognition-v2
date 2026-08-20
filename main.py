@@ -31,8 +31,15 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="cognition-v2")
     sub = parser.add_subparsers(dest="cmd", required=True)
     run_p = sub.add_parser("run", help="run an experiment protocol YAML")
-    run_p.add_argument("protocol", type=Path)
+    run_p.add_argument("protocol", type=Path, nargs="?", default=None)
     run_p.add_argument("--ticks", type=int, default=None, help="override YAML outer steps")
+    run_p.add_argument("--resume", type=Path, default=None, help="resume a previous run directory")
+    run_p.add_argument(
+        "--checkpoint-every",
+        type=int,
+        default=0,
+        help="save live resume bundle every N outer steps (0 = off)",
+    )
     _add_observe_flags(run_p)
     sub.add_parser("validate", help="run in-process Phase 0 substrate checks")
     sub.add_parser(
@@ -69,6 +76,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     up.add_argument("--seeds", type=str, default=None, help="comma-separated seeds")
     up.add_argument("--ticks", type=int, default=None, help="outer environment steps")
+    up.add_argument("--resume", type=Path, default=None, help="resume a previous compare directory")
+    up.add_argument(
+        "--checkpoint-every",
+        type=int,
+        default=0,
+        help="save live resume bundle every N outer steps (0 = off)",
+    )
     _add_observe_flags(up)
     return parser
 
@@ -96,12 +110,26 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.cmd == "run":
+        protocol = args.protocol
+        if protocol is None and args.resume is not None:
+            from experiments.resume import RESUME_NAME, live_dir, resolve_run_dir
+
+            meta = json.loads(
+                (live_dir(resolve_run_dir(args.resume)) / RESUME_NAME).read_text(
+                    encoding="utf-8"
+                )
+            )
+            protocol = Path(meta["protocol_path"])
+        if protocol is None:
+            parser.error("run requires a protocol path or --resume")
         return run_protocol(
-            args.protocol,
+            protocol,
             live=bool(args.live),
             every=int(args.every),
             verbose=bool(args.verbose),
             ticks=args.ticks,
+            resume=args.resume,
+            checkpoint_every=int(args.checkpoint_every or 0),
         )
     if args.cmd == "validate":
         return run_validate()
@@ -144,6 +172,8 @@ def main(argv: list[str] | None = None) -> int:
             live=bool(args.live),
             every=int(args.every),
             verbose=bool(args.verbose),
+            resume=args.resume,
+            checkpoint_every=int(args.checkpoint_every or 0),
         )
     return 2
 
@@ -241,43 +271,72 @@ def simulate(
     ticks: int,
     inner: int,
     live: Any = None,
+    start_step: int = 0,
+    skip_reset: bool = False,
+    metrics_rows: list | None = None,
+    checkpoint_every: int = 0,
+    checkpoint_fn: Any = None,
 ) -> list[dict]:
     last_only = bool(getattr(env, "one_action_per_step", False))
-    obs = env.reset()
-    organism.inject(obs)
-    metrics_rows: list[dict] = []
-    for step_i in range(ticks):
-        outputs = organism.step(inner_ticks=inner)
-        chosen = outputs[-1:] if last_only and outputs else outputs
-        last_events: list[Any] = []
-        last_output = chosen[-1] if chosen else None
-        for payload in chosen:
-            events = env.receive(payload)
-            last_events.extend(events)
-            for event in events:
-                fact = getattr(event, "payload", None)
-                if fact is not None:
-                    organism.inject_state(fact)
-                data = getattr(event, "data", None) or {}
-                if "progress" in data:
-                    organism.apply_actuator_progress(float(data["progress"]))
-        row = {"step": step_i, **env.metrics()}
-        metrics_rows.append(row)
-        if live is not None:
-            live.maybe_emit(
-                organism,
-                env,
-                step=step_i,
-                ticks=ticks,
-                output=last_output,
-                events=last_events,
-            )
-        if env.done():
-            break
-        nxt = env.observe()
-        if nxt is None:
-            break
-        organism.inject(nxt)
+    if skip_reset:
+        metrics_rows = list(metrics_rows or [])
+    else:
+        obs = env.reset()
+        organism.inject(obs)
+        metrics_rows = []
+    completed = int(start_step)
+    in_step = False
+    try:
+        for step_i in range(int(start_step), ticks):
+            in_step = True
+            outputs = organism.step(inner_ticks=inner)
+            chosen = outputs[-1:] if last_only and outputs else outputs
+            last_events: list[Any] = []
+            last_output = chosen[-1] if chosen else None
+            for payload in chosen:
+                events = env.receive(payload)
+                last_events.extend(events)
+                for event in events:
+                    fact = getattr(event, "payload", None)
+                    if fact is not None:
+                        organism.inject_state(fact)
+                    data = getattr(event, "data", None) or {}
+                    if "progress" in data:
+                        organism.apply_actuator_progress(float(data["progress"]))
+            row = {"step": step_i, **env.metrics()}
+            metrics_rows.append(row)
+            if live is not None:
+                live.maybe_emit(
+                    organism,
+                    env,
+                    step=step_i,
+                    ticks=ticks,
+                    output=last_output,
+                    events=last_events,
+                )
+            finished = bool(env.done())
+            if not finished:
+                nxt = env.observe()
+                if nxt is None:
+                    finished = True
+                else:
+                    organism.inject(nxt)
+            in_step = False
+            completed = step_i + 1
+            if (
+                checkpoint_fn is not None
+                and int(checkpoint_every) > 0
+                and completed % int(checkpoint_every) == 0
+            ):
+                checkpoint_fn(completed, metrics_rows)
+            if finished:
+                break
+    except KeyboardInterrupt:
+        if checkpoint_fn is not None and not in_step and completed > int(start_step):
+            checkpoint_fn(completed, metrics_rows)
+        from experiments.resume import ExperimentInterrupted
+
+        raise ExperimentInterrupted(Path("."), "") from None
     return metrics_rows
 
 
@@ -288,7 +347,16 @@ def run_protocol(
     every: int = 50,
     verbose: bool = False,
     ticks: int | None = None,
+    resume: Path | None = None,
+    checkpoint_every: int = 0,
 ) -> int:
+    from experiments.resume import (
+        ExperimentInterrupted,
+        load_experiment,
+        resume_command,
+        save_experiment,
+    )
+
     spec = load_protocol(path)
     yaml_ticks = int(spec.get("ticks", 32))
     used_ticks = int(ticks) if ticks is not None else yaml_ticks
@@ -312,7 +380,41 @@ def run_protocol(
     )
     ticks = used_ticks
     inner = int(spec.get("inner_ticks", 6))
+    name = spec.get("name", path.stem)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    out_dir = Path("experiments") / "runs" / f"{name}-{stamp}"
+    start_step = 0
+    skip_reset = False
+    metrics_rows: list[dict] = []
     start_hash = complete_state_hash(organism.kernel)
+    arm_name = str(spec.get("name", path.stem))
+    seed_n = int(spec.get("seed", 0))
+    if resume is not None:
+        from storage.hashing import substrate_config_hash
+
+        loaded = load_experiment(
+            resume,
+            organism=organism,
+            env=env,
+            expected={
+                "source_hash": run_source_hash,
+                "protocol_hash": run_protocol_hash,
+                "substrate_config_hash": substrate_config_hash(cfg),
+                "seed": seed_n,
+                "arm": arm_name,
+                "target_ticks": ticks,
+                "inner_ticks": inner,
+            },
+        )
+        out_dir = Path(resume) if (Path(resume) / "live").exists() else Path(resume)
+        from experiments.resume import resolve_run_dir
+
+        out_dir = resolve_run_dir(resume)
+        start_step = int(loaded["completed_step"])
+        skip_reset = True
+        metrics_rows = list(loaded["metrics_rows"])
+        start_hash = str(loaded.get("start_hash") or start_hash)
+    out_dir.mkdir(parents=True, exist_ok=True)
     monitor = None
     if live:
         from experiments.live_monitor import LiveMonitor
@@ -321,14 +423,59 @@ def run_protocol(
             enabled=True,
             every=every,
             verbose=verbose,
-            seed=int(spec.get("seed", 0)),
-            arm=str(spec.get("name", path.stem)),
+            seed=seed_n,
+            arm=arm_name,
         )
-    metrics_rows = simulate(organism, env, ticks, inner, live=monitor)
+        if skip_reset:
+            monitor._last_signal_count = int(organism.kernel.resources.signal_count)
+            for module in organism.kernel.registry:
+                monitor._last_activation_counts[module.id] = int(
+                    getattr(module, "_activation_count", 0)
+                )
 
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    name = spec.get("name", path.stem)
-    out_dir = Path("experiments") / "runs" / f"{name}-{stamp}"
+    def _ckpt(completed: int, rows: list, _mses: list | None = None) -> None:
+        from experiments.resume import save_experiment as _save
+
+        _save(
+            out_dir,
+            organism=organism,
+            env=env,
+            completed_step=completed,
+            target_ticks=ticks,
+            inner_ticks=inner,
+            metrics_rows=rows,
+            resume_meta={
+                "kind": "run",
+                "source_hash": run_source_hash,
+                "protocol_hash": run_protocol_hash,
+                "seed": seed_n,
+                "arm": arm_name,
+                "start_hash": start_hash,
+                "protocol_path": str(path),
+            },
+        )
+        print(f"[checkpoint] seed={seed_n} arm={arm_name} step={completed}/{ticks}")
+        print(f"Resume with:\n  {resume_command(out_dir, kind='run')}")
+
+    try:
+        metrics_rows = simulate(
+            organism,
+            env,
+            ticks,
+            inner,
+            live=monitor,
+            start_step=start_step,
+            skip_reset=skip_reset,
+            metrics_rows=metrics_rows,
+            checkpoint_every=checkpoint_every,
+            checkpoint_fn=_ckpt if checkpoint_every else None,
+        )
+    except ExperimentInterrupted as exc:
+        _ckpt(len(metrics_rows), metrics_rows)
+        print(f"Saved:\n{out_dir / 'live' / 'resume.json'}")
+        print(f"Resume with:\n  {resume_command(out_dir, kind='run')}")
+        del exc
+        return 130
     report = write_run(
         out_dir=out_dir,
         protocol_path=path,

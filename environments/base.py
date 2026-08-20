@@ -52,6 +52,24 @@ class Environment(ABC):
     def metrics(self) -> Dict[str, float]:
         return {"t": float(self.t)}
 
+    def dump_state(self) -> Dict[str, Any]:
+        """Host-side resume blob. Not an organism signal."""
+        return {
+            "name": self.name,
+            "seed": int(self.seed),
+            "input_size": int(self.input_size),
+            "t": int(self.t),
+            "done": bool(self._done),
+        }
+
+    def load_state(self, data: Dict[str, Any]) -> None:
+        if str(data.get("name") or self.name) != self.name:
+            raise ValueError(
+                f"environment resume name {data.get('name')!r} != {self.name!r}"
+            )
+        self.t = int(data.get("t", 0))
+        self._done = bool(data.get("done", False))
+
     def _zeros(self) -> torch.Tensor:
         return torch.zeros(self.input_size)
 

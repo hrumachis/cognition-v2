@@ -1,18 +1,21 @@
 # next.md
 
-The live view now leads with the causal story (`WHAT JUST HAPPENED`),
-then engineering detail. Output block-argmax is not treated as a class
-label. Architecture is unchanged.
+Resumable experiment checkpoints are in. Kernel `checkpoint.pt` is no
+longer the whole story: `live/experiment_state.pt` + `resume.json` hold
+environment, traces, metrics, and geometry diagnostics. Writes are
+atomic. Hash mismatch refuses. Ctrl+C saves after a completed outer
+step.
 
-**This patch:** host UI only. `--live` still must not change hashes.
+**This patch:** host resume only. Architecture frozen. No training run.
 
-**Not done:** no training or `compare-upgrade` run.
-
-Recommended next experiment, when you choose to run it:
+Resume with:
 
 ```bash
-python main.py compare-upgrade --seeds 1,2,3 --ticks 5000 --live --every 50
+python main.py compare-upgrade --resume experiments/runs/upgrade-compare-...
 ```
 
-Watch CORE saturation on **B** as well as R. Do not combine flags.
-Do not tune leak or `lr_pred`.
+Recommended *next experiment*, when you choose to run it:
+
+```bash
+python main.py compare-upgrade --seeds 1,2,3 --ticks 5000 --checkpoint-every 250 --live --every 50
+```

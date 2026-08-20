@@ -41,3 +41,7 @@ class ResourceLimit(CognitionError):
 
 class SubstrateMismatch(CognitionError):
     """Checkpoint substrate revision does not match the running kernel."""
+
+
+class ResumeMismatch(CognitionError):
+    """Experiment resume metadata does not match the current runtime."""

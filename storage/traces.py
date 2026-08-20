@@ -189,3 +189,28 @@ class TraceLog:
         self.events.clear()
         self.structural_since = 0
         self.prediction_mse_log.clear()
+
+    def dump_state(self) -> Dict[str, Any]:
+        """Host-side resume blob. Completes kernel checkpoints."""
+        return {
+            "capacity": int(self.capacity),
+            "structural_since": int(self.structural_since),
+            "prediction_mse_log": [float(x) for x in self.prediction_mse_log],
+            "events": [
+                {"tick": int(e.tick), "kind": str(e.kind), "data": dict(e.data)}
+                for e in self.events
+            ],
+        }
+
+    def load_state(self, data: Dict[str, Any]) -> None:
+        self.capacity = int(data.get("capacity", self.capacity))
+        self.structural_since = int(data.get("structural_since", 0))
+        self.prediction_mse_log = [float(x) for x in (data.get("prediction_mse_log") or [])]
+        self.events = [
+            TraceEvent(
+                tick=int(item["tick"]),
+                kind=str(item["kind"]),
+                data=dict(item.get("data") or {}),
+            )
+            for item in (data.get("events") or [])
+        ]
