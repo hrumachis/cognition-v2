@@ -1,7 +1,9 @@
 """Deterministic unit-sphere point sets and nearest-neighbor topology.
 
-Geometry is construction physics: it depends on N, K, and geometry_version,
-not on learned weights. Point i does not list itself as a neighbor.
+Default geometry is construction physics: it depends on N, K, and
+geometry_version, not on learned weights. When learnable_geometry is on,
+coordinates may move on the sphere and KNN is recomputed; a point still
+does not list itself, and there is no dense N×N graph.
 """
 
 from __future__ import annotations
@@ -38,11 +40,68 @@ def nearest_neighbors(coords: torch.Tensor, k: int) -> torch.Tensor:
     n = int(coords.shape[0])
     k = min(int(k), max(0, n - 1))
     if k <= 0:
-        return torch.zeros(n, 0, dtype=torch.int64)
+        return torch.zeros(n, 0, dtype=torch.int64, device=coords.device)
     sim = coords.to(torch.float64) @ coords.to(torch.float64).T
     sim.fill_diagonal_(-1.0e9)
     _, idx = torch.topk(sim, k, dim=1, largest=True)
     return idx.to(torch.int64)
+
+
+def unit_normalize(coords: torch.Tensor) -> torch.Tensor:
+    """Project points onto the unit sphere. Shape [N, 3]."""
+    return coords / coords.norm(dim=1, keepdim=True).clamp(min=1e-12)
+
+
+def geometry_step(
+    coords: torch.Tensor,
+    neighbors: torch.Tensor,
+    activity: torch.Tensor,
+    lr: float,
+) -> torch.Tensor:
+    """Local Hebbian motion on the sphere. Co-active neighbors attract.
+
+    Point i moves only toward/away from its current K neighbors. There is
+    no all-pairs N×N term. Anti-correlated neighbors repel.
+    """
+    if lr <= 0 or neighbors.ndim != 2 or int(neighbors.shape[1]) <= 0:
+        return unit_normalize(coords)
+    nbr_coords = coords[neighbors]
+    nbr_act = activity[neighbors]
+    coact = (activity.unsqueeze(1) * nbr_act).unsqueeze(2)
+    delta = ((nbr_coords - coords.unsqueeze(1)) * coact).mean(dim=1)
+    return unit_normalize(coords + float(lr) * delta)
+
+
+def remap_neighbor_weights(
+    old_neighbors: torch.Tensor,
+    new_neighbors: torch.Tensor,
+    weights: torch.Tensor,
+) -> torch.Tensor:
+    """Move slot-indexed local weights onto the new neighbor identities.
+
+    A neighbor that remains keeps its weight. A newly appearing neighbor
+    starts at 0. Plasticity still cannot invent a non-neighbor edge.
+    """
+    n = int(new_neighbors.shape[0])
+    k_new = int(new_neighbors.shape[1]) if new_neighbors.ndim == 2 else 0
+    if k_new <= 0:
+        return weights.new_zeros(n, 0)
+    if (
+        old_neighbors.ndim != 2
+        or int(old_neighbors.shape[0]) != n
+        or int(old_neighbors.shape[1]) <= 0
+        or weights.shape[0] != n
+    ):
+        return weights.new_zeros(n, k_new)
+    match = old_neighbors.unsqueeze(1) == new_neighbors.unsqueeze(2)
+    has = match.any(dim=2)
+    idx = match.to(dtype=torch.int64).argmax(dim=2)
+    k_old = int(weights.shape[1])
+    if k_old <= 0:
+        return weights.new_zeros(n, k_new)
+    safe_idx = idx.clamp(max=k_old - 1)
+    gathered = torch.gather(weights, 1, safe_idx)
+    return gathered * has.to(dtype=weights.dtype)
 
 
 def build_geometry(

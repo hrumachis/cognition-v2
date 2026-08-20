@@ -21,6 +21,9 @@ from substrate.sphere_geometry import (
     DEFAULT_NEIGHBORS,
     GEOMETRY_FIBONACCI_V1,
     build_geometry,
+    geometry_step,
+    nearest_neighbors,
+    remap_neighbor_weights,
 )
 
 
@@ -90,6 +93,8 @@ class NeuralSphere(Module):
         plasticity: PlasticityConfig | None = None,
         sphere_neighbors: int = DEFAULT_NEIGHBORS,
         sphere_geometry: str = GEOMETRY_FIBONACCI_V1,
+        learnable_geometry: bool = False,
+        lr_geom: float = 1.0e-4,
     ) -> None:
         super().__init__(
             module_id,
@@ -110,6 +115,8 @@ class NeuralSphere(Module):
         self.spectral_radius = float(spectral_radius)
         self.sphere_geometry = sphere_geometry
         self.sphere_neighbors = int(sphere_neighbors)
+        self.learnable_geometry = bool(learnable_geometry)
+        self.lr_geom = float(lr_geom) if self.learnable_geometry else 0.0
         coords, neighbors = build_geometry(n_points, self.sphere_neighbors, sphere_geometry)
         self.coords = coords.to(device=device, dtype=dtype)
         self.neighbors = neighbors.to(device=device)
@@ -409,6 +416,8 @@ class NeuralSphere(Module):
                 hhat_due=due_hhat,
             )
             self.normalize_local_recurrence()
+        if not self.frozen:
+            self._update_geometry()
         # Form P_t after any predictor update so the stored prediction uses
         # the current predictor, not a one-step-stale copy.
         self._open_prediction = self.form_prediction().detach().clone()
@@ -419,6 +428,23 @@ class NeuralSphere(Module):
         self._prediction_state_due = None
         self._hprev_due = None
         self._hhat_due = None
+
+    def _update_geometry(self) -> None:
+        """Move coords on the unit sphere; recompute KNN; remap local weights."""
+        if not self.learnable_geometry or self.lr_geom <= 0:
+            return
+        old_nb = self.neighbors
+        new_coords = geometry_step(self.coords, old_nb, self.H, self.lr_geom)
+        new_nb = nearest_neighbors(new_coords, self.sphere_neighbors)
+        if new_nb.device != old_nb.device:
+            new_nb = new_nb.to(device=old_nb.device)
+        if new_nb.shape != old_nb.shape or not torch.equal(new_nb, old_nb):
+            self.W_h_local = remap_neighbor_weights(old_nb, new_nb, self.W_h_local)
+            self.W_pred_local = remap_neighbor_weights(old_nb, new_nb, self.W_pred_local)
+            self.neighbors = new_nb
+            self.k_neighbors = int(new_nb.shape[1])
+            self.normalize_local_recurrence()
+        self.coords = new_coords
 
     def reset_state(self) -> None:
         super().reset_state()
@@ -520,6 +546,8 @@ class NeuralSphere(Module):
             "r": self.r,
             "port_gain": self.port_gain,
         }
+        if self.learnable_geometry:
+            params["coords"] = self.coords
         if self.W_r is not None:
             params["W_r"] = self.W_r
         if self.b_r is not None:
@@ -533,6 +561,8 @@ class NeuralSphere(Module):
 
     def state_tensors(self) -> Dict[str, torch.Tensor]:
         tensors = super().state_tensors()
+        if self.learnable_geometry:
+            tensors["neighbors"] = self.neighbors
         if self._last_input is not None:
             tensors["_last_input"] = self._last_input
         if self._open_prediction is not None:
@@ -588,7 +618,16 @@ class NeuralSphere(Module):
         packed.pop("W_h", None)
         packed.pop("W_x", None)
         packed.pop("W_pred", None)
+        neighbors = packed.pop("neighbors", None)
         super().load_tensors(packed)
+        if neighbors is not None:
+            self.neighbors = neighbors.to(device=self.device, dtype=torch.int64)
+            self.k_neighbors = int(self.neighbors.shape[1])
+        elif self.learnable_geometry:
+            self.neighbors = nearest_neighbors(self.coords, self.sphere_neighbors).to(
+                device=self.device
+            )
+            self.k_neighbors = int(self.neighbors.shape[1])
         if ema is not None:
             self._route_ema_l = float(torch.as_tensor(ema).reshape(-1)[0].item())
         if act_seq is not None:

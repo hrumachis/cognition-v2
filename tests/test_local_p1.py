@@ -17,6 +17,8 @@ def test_v2_007_keeps_lr_pred_and_local_substrate():
     assert p.plasticity.lr_hebb == 0.0
     assert p.routing.mode == "fixed"
     assert p.flags.workbench_active is False
+    assert p.flags.radial_timescales is False
+    assert p.flags.learnable_geometry is False
     assert p.substrate_revision == "local-sphere-v1"
     assert p.sphere_neighbors == 8
 

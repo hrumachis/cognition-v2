@@ -69,6 +69,12 @@ def complete_state_hash(kernel: Any) -> str:
                 "flags": dict(sorted(cfg.flags.__dict__.items())),
                 "plasticity": dict(sorted(cfg.plasticity.__dict__.items())),
                 "routing": dict(sorted(cfg.routing.__dict__.items())),
+                "radial": dict(sorted(cfg.radial.__dict__.items()))
+                if getattr(cfg, "radial", None) is not None
+                else {},
+                "geometry": dict(sorted(cfg.geometry.__dict__.items()))
+                if getattr(cfg, "geometry", None) is not None
+                else {},
             }
         ),
     )
@@ -177,14 +183,32 @@ def source_hash(root: Path | None = None) -> str:
 
 
 def substrate_fingerprint(config: Any) -> dict:
-    """Construction fields that define local-sphere physics."""
-    return {
+    """Construction fields that define local-sphere physics.
+
+    Optional upgrade flags are included only when enabled so default-off
+    checkpoints from Local-P0/P1 keep the same hash.
+    """
+    fp = {
         "substrate_revision": str(
             getattr(config, "substrate_revision", "local-sphere-v1")
         ),
         "sphere_geometry": str(getattr(config, "sphere_geometry", "fibonacci-v1")),
         "sphere_neighbors": int(getattr(config, "sphere_neighbors", 8)),
     }
+    flags = getattr(config, "flags", None)
+    radial_on = bool(getattr(flags, "radial_timescales", False))
+    geom_on = bool(getattr(flags, "learnable_geometry", False))
+    if radial_on:
+        fp["radial_timescales"] = True
+        radial = getattr(config, "radial", None)
+        if radial is not None:
+            fp["radial"] = dict(sorted(radial.__dict__.items()))
+    if geom_on:
+        fp["learnable_geometry"] = True
+        geometry = getattr(config, "geometry", None)
+        if geometry is not None:
+            fp["lr_geom"] = float(geometry.lr_geom)
+    return fp
 
 
 def substrate_config_hash(config: Any) -> str:

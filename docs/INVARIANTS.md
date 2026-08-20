@@ -24,7 +24,7 @@ Duplicate `(source, dest, source_socket, dest_socket)` edges are refused.
 Malformed Workbench blobs must not raise into the scheduler.
 `CREATE`/`RESIZE` may not allocate above `max_module_points`.
 
-Sphere recurrence, input coupling, prediction, and external actuators are local or pointwise. A trainable sphere tensor may not be dense \(N\times N\). After one activation, a point at graph distance \(\ge 2\) cannot change from an impulse at \(A\). Plasticity may modify a neighbor edge; it may not invent a non-neighbor edge. Per-point recurrent gain \(\lvert w_{\mathrm{self}}\rvert+\sum_k\lvert w_k\rvert\le\) `spectral_radius` is substrate physics and is re-applied after recurrent-weight plasticity. Checkpoints carry `substrate_revision`, `sphere_geometry`, `sphere_neighbors`, and `substrate_config_hash`; a mismatch is refused. Dense-sphere-v1 and local-sphere-v1 are incompatible.
+Sphere recurrence, input coupling, prediction, and external actuators are local or pointwise. A trainable sphere tensor may not be dense \(N\times N\). After one activation, a point at graph distance \(\ge 2\) cannot change from an impulse at \(A\). Plasticity may modify a neighbor edge; it may not invent a non-neighbor edge. Per-point recurrent gain \(\lvert w_{\mathrm{self}}\rvert+\sum_k\lvert w_k\rvert\le\) `spectral_radius` is substrate physics and is re-applied after recurrent-weight plasticity. Checkpoints carry `substrate_revision`, `sphere_geometry`, `sphere_neighbors`, and `substrate_config_hash`; a mismatch is refused. Dense-sphere-v1 and local-sphere-v1 are incompatible. `radial_timescales` and `learnable_geometry` default off; when geometry learns, coordinates stay on the unit sphere and KNN remains \(K\)-local. Upgrade keys enter the substrate fingerprint only when a flag is on.
 
 ## Protected seed
 
@@ -51,7 +51,7 @@ tick, signal count, queue depth, module count, parameter count, connection count
 
 Wall-clock CPU, wall latency, OS memory and machine load are external diagnostics. They are written into experiment reports and never injected as signals.
 
-`complete_state_hash` covers every deterministic field that can change future evolution: tensors, queue, connector weights, undrained external outputs \(X_t\), resource counters including logical latency ticks, socket subscribe/emit sets, module protection/origin/frozen bits, connection topology flags, registry id counters, feature flags, construction config, sphere neighbor count, geometry version, and substrate revision. It does not cover CPU seconds or OS memory. Equal hashes imply equal future evolution under equal future inputs.
+`complete_state_hash` covers every deterministic field that can change future evolution: tensors, queue, connector weights, undrained external outputs \(X_t\), resource counters including logical latency ticks, socket subscribe/emit sets, module protection/origin/frozen bits, connection topology flags, registry id counters, feature flags, construction config (including radial-timescale and learnable-geometry constants), sphere neighbor count, geometry version, and substrate revision. It does not cover CPU seconds or OS memory. Equal hashes imply equal future evolution under equal future inputs. When `learnable_geometry` is on, sphere coordinates and neighbor indices are hashed.
 
 Undrained `env.output` payloads (`kernel._last_outputs`) are part of external-interface state. They are checkpointed and hashed. A restored organism must still owe the environment the same outputs.
 

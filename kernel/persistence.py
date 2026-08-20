@@ -28,6 +28,18 @@ if TYPE_CHECKING:
 
 def _check_substrate(kernel: Kernel, meta: Dict[str, Any]) -> None:
     runtime = substrate_fingerprint(kernel.config)
+    saved_hash = meta.get("substrate_config_hash")
+    if saved_hash:
+        runtime_hash = substrate_config_hash(kernel.config)
+        if saved_hash != runtime_hash:
+            raise SubstrateMismatch(
+                f"checkpoint substrate_config_hash = {saved_hash}\n"
+                f"runtime substrate_config_hash    = {runtime_hash}\n"
+                f"checkpoint substrate = {meta.get('substrate_revision')}\n"
+                f"runtime substrate    = {runtime}\n"
+                "incompatible checkpoint"
+            )
+        return
     saved_rev = str(meta.get("substrate_revision") or SUBSTRATE_DENSE_V1)
     saved_geom = meta.get("sphere_geometry")
     saved_k = meta.get("sphere_neighbors")
@@ -49,13 +61,6 @@ def _check_substrate(kernel: Kernel, meta: Dict[str, Any]) -> None:
         raise SubstrateMismatch(
             f"checkpoint substrate = {saved}\n"
             f"runtime substrate    = {runtime}\n"
-            "incompatible checkpoint"
-        )
-    saved_hash = meta.get("substrate_config_hash")
-    if saved_hash and saved_hash != substrate_config_hash(kernel.config):
-        raise SubstrateMismatch(
-            f"checkpoint substrate_config_hash = {saved_hash}\n"
-            f"runtime substrate_config_hash    = {substrate_config_hash(kernel.config)}\n"
             "incompatible checkpoint"
         )
 

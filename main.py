@@ -22,7 +22,7 @@ import yaml
 from environments import make_environment
 from experiments.report import write_run
 from kernel.routing import RoutingConfig
-from organism import FeatureFlags, Organism, OrganismConfig
+from organism import FeatureFlags, LearnableGeometryConfig, Organism, OrganismConfig, RadialTimescales
 from storage.hashing import complete_state_hash, complete_trace_hash, protocol_hash, source_hash
 from substrate.plasticity import PlasticityConfig
 
@@ -116,6 +116,8 @@ def config_from_protocol(spec: Dict[str, Any]) -> OrganismConfig:
         workbench_resize=bool(feat.get("workbench_resize", False)),
         workbench_compose=bool(feat.get("workbench_compose", False)),
         program_modules=bool(feat.get("program_modules", False)),
+        radial_timescales=bool(feat.get("radial_timescales", False)),
+        learnable_geometry=bool(feat.get("learnable_geometry", False)),
     )
     return OrganismConfig(
         seed=int(spec.get("seed", 0)),
@@ -128,7 +130,26 @@ def config_from_protocol(spec: Dict[str, Any]) -> OrganismConfig:
         flags=flags,
         plasticity=_plasticity_from_protocol(spec, flags.plasticity),
         routing=routing,
+        radial=_radial_from_protocol(spec),
+        geometry=_geometry_from_protocol(spec),
     )
+
+
+def _radial_from_protocol(spec: Dict[str, Any]) -> RadialTimescales:
+    raw = spec.get("radial") or {}
+    return RadialTimescales(
+        core_leak_scale=float(raw.get("core_leak_scale", 0.25)),
+        middle_leak_scale=float(raw.get("middle_leak_scale", 1.0)),
+        outer_leak_scale=float(raw.get("outer_leak_scale", 2.0)),
+        core_lr_scale=float(raw.get("core_lr_scale", 0.1)),
+        middle_lr_scale=float(raw.get("middle_lr_scale", 1.0)),
+        outer_lr_scale=float(raw.get("outer_lr_scale", 4.0)),
+    )
+
+
+def _geometry_from_protocol(spec: Dict[str, Any]) -> LearnableGeometryConfig:
+    raw = spec.get("geometry") or {}
+    return LearnableGeometryConfig(lr_geom=float(raw.get("lr_geom", 1.0e-4)))
 
 
 def _routing_from_protocol(spec: Dict[str, Any]) -> RoutingConfig:

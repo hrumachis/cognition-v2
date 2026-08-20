@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Tuple
 
+from kernel.permissions import Field
 from kernel.routing import RoutingConfig
 from substrate.plasticity import PlasticityConfig
 from substrate.sphere_geometry import (
@@ -28,6 +29,9 @@ class FeatureFlags:
     workbench_compose: bool = False
     program_modules: bool = False
     evolvable_plasticity: bool = False
+    # Blueprint upgrade. Defaults off: Local-P0/P1 stay the local-sphere baseline.
+    radial_timescales: bool = False
+    learnable_geometry: bool = False
 
     @property
     def workbench_active(self) -> bool:
@@ -42,6 +46,45 @@ class FeatureFlags:
                 self.workbench_compose,
             )
         )
+
+
+@dataclass
+class RadialTimescales:
+    """Field-dependent leak and plasticity rates. Used only when flagged.
+
+    CORE structure changes slowly. MIDDLE is the configured rate (durable).
+    OUTER overwrites and learns faster (current context). PROGRAM uses MIDDLE.
+    Scales multiply `OrganismConfig.leak` and `PlasticityConfig` rates.
+    They do not replace `lr_pred`.
+    """
+
+    core_leak_scale: float = 0.25
+    middle_leak_scale: float = 1.0
+    outer_leak_scale: float = 2.0
+    core_lr_scale: float = 0.1
+    middle_lr_scale: float = 1.0
+    outer_lr_scale: float = 4.0
+
+    def leak_scale(self, field: Field) -> float:
+        if field is Field.CORE:
+            return float(self.core_leak_scale)
+        if field is Field.OUTER:
+            return float(self.outer_leak_scale)
+        return float(self.middle_leak_scale)
+
+    def lr_scale(self, field: Field) -> float:
+        if field is Field.CORE:
+            return float(self.core_lr_scale)
+        if field is Field.OUTER:
+            return float(self.outer_lr_scale)
+        return float(self.middle_lr_scale)
+
+
+@dataclass
+class LearnableGeometryConfig:
+    """Slow local motion of sphere coordinates. Used only when flagged."""
+
+    lr_geom: float = 1.0e-4
 
 
 @dataclass
@@ -70,6 +113,8 @@ class OrganismConfig:
     flags: FeatureFlags = field(default_factory=FeatureFlags)
     plasticity: PlasticityConfig = field(default_factory=PlasticityConfig)
     routing: RoutingConfig = field(default_factory=RoutingConfig)
+    radial: RadialTimescales = field(default_factory=RadialTimescales)
+    geometry: LearnableGeometryConfig = field(default_factory=LearnableGeometryConfig)
 
     def __post_init__(self) -> None:
         # routing.mode is the source of truth; keep the stage flag aligned.
@@ -79,6 +124,35 @@ class OrganismConfig:
         cfg = PlasticityConfig(**self.plasticity.__dict__)
         cfg.enabled = bool(self.flags.plasticity)
         return cfg
+
+    def leak_for(self, field: Field) -> float:
+        leak = float(self.leak)
+        if not self.flags.radial_timescales:
+            return leak
+        scaled = leak * self.radial.leak_scale(field)
+        return min(1.0, max(0.0, scaled))
+
+    def resolved_plasticity_for(self, field: Field) -> PlasticityConfig:
+        cfg = self.resolved_plasticity()
+        if not self.flags.radial_timescales:
+            return cfg
+        scale = self.radial.lr_scale(field)
+        cfg.lr_pred *= scale
+        cfg.lr_r *= scale
+        cfg.lr_recon *= scale
+        cfg.lr_hebb *= scale
+        cfg.hebb_decay *= scale
+        cfg.homeostatic_rate *= scale
+        cfg.lr_goal_actuator *= scale
+        return cfg
+
+    def geometry_lr_for(self, field: Field) -> float:
+        if not self.flags.learnable_geometry:
+            return 0.0
+        lr = float(self.geometry.lr_geom)
+        if self.flags.radial_timescales:
+            lr *= self.radial.lr_scale(field)
+        return lr
 
 
 def tiny_config(seed: int = 0, **updates) -> OrganismConfig:

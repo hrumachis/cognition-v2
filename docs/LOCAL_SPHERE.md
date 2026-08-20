@@ -10,7 +10,9 @@ does **not** rerun P1–P4B.
 
 Each sphere places \(N\) points on a unit sphere (deterministic Fibonacci
 set). Point \(i\) has a self-weight and \(K\) nearest neighbors, never
-including itself.
+including itself. Coordinates stay construction physics unless
+`learnable_geometry` is on (`docs/BLUEPRINT_UPGRADE.md`). That flag
+defaults off.
 
 \[
 H_i(t+1) = f\bigl(H_i(t),\; H_{\mathcal N(i)}(t),\; x_i(t)\bigr)
@@ -35,6 +37,11 @@ bound is re-applied after Hebbian or homeostatic updates.
 Checkpoints store `substrate_revision`, `sphere_geometry`,
 `sphere_neighbors`, and `substrate_config_hash`. A K or geometry
 mismatch is `SubstrateMismatch`.
+
+Upgrade flags (`radial_timescales`, `learnable_geometry`) default off and
+are omitted from the fingerprint until enabled, so Local-P0 checkpoints
+remain loadable. Enabling either is a substrate mismatch against a
+default runtime.
 
 ## Local-P0 — FROZEN
 

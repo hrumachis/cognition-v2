@@ -99,6 +99,12 @@ reaches; organism A>R is still not confirmed (~70% actuator saturation).
 The remaining question is Output representation, not \(\eta\)/\(\sigma\).
 See `docs/PHASE4B_RESULTS.md`.
 
+The blueprint upgrade (`docs/BLUEPRINT_UPGRADE.md`) is **not** a numbered
+phase. `radial_timescales` and `learnable_geometry` default off. Local-P0
+is frozen; Local-P1 is the local-sphere learning baseline. Do not treat
+an unconfirmed upgrade run as Local-P2. Do not tune `lr_pred`. No
+GoalManager.
+
 ## External measurements (not kernel rewards)
 
 - Capability: task performance reported by the environment

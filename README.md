@@ -4,7 +4,7 @@ A minimal computational organism that can construct its own cognitive organizati
 
 The kernel is physics: signals, spheres, time, persistence, resources, external sockets, and an immutable Module Workbench. Abstraction, logic, memory types, world models, strategy, personality, and goals are not installed as faculties.
 
-See `blueprint.md` for the founding decisions and `docs/` for architecture, invariants, and the scientific protocol.
+See `blueprint.md` for the founding decisions, `docs/BLUEPRINT_UPGRADE.md` for the optional radial-timescale / learnable-geometry upgrade (flags default off), and `docs/` for architecture, invariants, and the scientific protocol.
 
 ## Setup
 

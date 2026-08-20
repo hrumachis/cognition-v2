@@ -94,6 +94,38 @@ class Kernel:
         gen.manual_seed((self.config.seed * 1_000_003 + module_id * 9176) & 0xFFFFFFFF)
         return gen
 
+    def _construct_sphere(
+        self,
+        module_id: int,
+        name: str,
+        n_points: int,
+        field: Field,
+        origin: Origin,
+        protected: bool,
+        anchor: bool,
+        generator: torch.Generator,
+    ) -> NeuralSphere:
+        return NeuralSphere(
+            module_id,
+            name,
+            n_points,
+            field=field,
+            origin=origin,
+            protected=protected,
+            anchor=anchor,
+            device=self.device,
+            dtype=self.dtype,
+            leak=self.config.leak_for(field),
+            spectral_radius=self.config.spectral_radius,
+            emission_threshold=self.config.emission_threshold,
+            generator=generator,
+            plasticity=self.config.resolved_plasticity_for(field),
+            sphere_neighbors=self.config.sphere_neighbors,
+            sphere_geometry=self.config.sphere_geometry,
+            learnable_geometry=bool(self.flags.learnable_geometry),
+            lr_geom=self.config.geometry_lr_for(field),
+        )
+
     # ------------------------------------------------------------------
     # Construction
     # ------------------------------------------------------------------
@@ -116,7 +148,6 @@ class Kernel:
         if name is None:
             prefix = "Program" if kind == "program" else field.value.capitalize()
             name = f"{prefix}-{mid}"
-        plasticity = self.config.resolved_plasticity()
         if kind == "program":
             if origin is Origin.SELF_CREATED and not (
                 self.flags.program_modules or self.flags.workbench_compose
@@ -133,23 +164,15 @@ class Kernel:
                 dtype=self.dtype,
             )
         else:
-            module = NeuralSphere(
+            module = self._construct_sphere(
                 mid,
                 name,
                 n_points,
-                field=field,
-                origin=origin,
-                protected=protected,
-                anchor=anchor,
-                device=self.device,
-                dtype=self.dtype,
-                leak=self.config.leak,
-                spectral_radius=self.config.spectral_radius,
-                emission_threshold=self.config.emission_threshold,
-                generator=self.generator_for(mid),
-                plasticity=plasticity,
-                sphere_neighbors=self.config.sphere_neighbors,
-                sphere_geometry=self.config.sphere_geometry,
+                field,
+                origin,
+                protected,
+                anchor,
+                self.generator_for(mid),
             )
             if name == "Output":
                 module.is_router = True
@@ -269,23 +292,15 @@ class Kernel:
             raise PermissionDenied("cannot resize a module that still has connections")
         if isinstance(module, NeuralSphere):
             gen = self.generator_for(module.id + 17)
-            replacement = NeuralSphere(
+            replacement = self._construct_sphere(
                 module.id,
                 module.name,
                 new_n,
-                field=module.field,
-                origin=module.origin,
-                protected=False,
-                anchor=module.anchor,
-                device=self.device,
-                dtype=self.dtype,
-                leak=self.config.leak,
-                spectral_radius=self.config.spectral_radius,
-                emission_threshold=self.config.emission_threshold,
-                generator=gen,
-                plasticity=self.config.resolved_plasticity(),
-                sphere_neighbors=self.config.sphere_neighbors,
-                sphere_geometry=self.config.sphere_geometry,
+                module.field,
+                module.origin,
+                False,
+                module.anchor,
+                gen,
             )
             replacement.capabilities = set(module.capabilities)
             self.registry._modules[module.id] = replacement

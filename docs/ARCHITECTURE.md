@@ -74,6 +74,8 @@ A sphere may propose `emit → env.output`; the socket layer decides whether tha
 
 A sphere places \(N\) points on a unit sphere (`fibonacci-v1`). Each point has a self-weight and \(K=8\) nearest neighbors. Next state depends only on self, those neighbors, and that point's own incoming \(x\). Dense \(N\times N\) \(W_h,W_x,W_{pred}\) ended at commit `7b41e648` (`docs/DENSE_SPHERE.md`). Current revision is `local-sphere-v1` (`docs/LOCAL_SPHERE.md`). \(r_i=1-\lambda\) still recovers the scalar leak mix. Phase 3 may adapt \(r\) from local prediction error; that is not a Memory type.
 
+Two optional upgrade flags default **off** (`docs/BLUEPRINT_UPGRADE.md`). `radial_timescales` makes CORE leak/learn slowly, MIDDLE use the configured rates, and OUTER adapt faster. `learnable_geometry` lets coordinates move on the sphere and recomputes KNN; connectivity stays local. Neither is a faculty. Local-P0/P1 keep the flags off.
+
 External emit sockets are pointwise: \(Y=\mathrm{clamp}(g\odot H+b)\), identity-initialized. Far-side information must propagate through the sphere. Internal destinations still emit \(H\). Phase 4B may add exploration on `env.output` only. Credit is \(\delta a=\mathrm{clamp}(a_{\mathrm{base}}+\varepsilon)-\mathrm{clamp}(a_{\mathrm{base}})\). Defaults are off. There is no GoalManager.
 
 Output, when learned routing is on, also has \(W_r, b_r\): one score per outgoing internal edge from \([H;P]\), not from \(H[:k]\). Phase 0/1 keep fixed flood. Only Output routes in Phase 2.
@@ -100,7 +102,7 @@ Immutable. The organism may submit a small binary program (`CREATE CONNECT DISCO
 
 ## Plasticity
 
-Local, multi-signal, optional. Prediction, per-point retention, reconstruction, Hebbian covariance, and homeostasis. No kernel utility scalar. Phase 3 enables retention on top of prediction only.
+Local, multi-signal, optional. Prediction, per-point retention, reconstruction, Hebbian covariance, and homeostasis. No kernel utility scalar. Phase 3 enables retention on top of prediction only. Field-dependent rate copies exist only when `radial_timescales` is on; `lr_pred` on the config is not retuned.
 
 ## Runtime
 
