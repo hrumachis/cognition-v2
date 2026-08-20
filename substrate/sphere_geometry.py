@@ -63,13 +63,52 @@ def nearest_neighbors(
 
 
 def neighbor_identity_turnover(old: torch.Tensor, new: torch.Tensor) -> float:
-    """Fraction of previous neighbor identities that are gone. 0 = identical sets."""
+    """Fraction of previous neighbor identities that are gone. 0 = identical sets.
+
+    T = 1 - |N_t ∩ N_{t-1}|/K when both have the same K. Measurement, not a reward.
+    """
     if old.numel() == 0 or new.numel() == 0:
         return 0.0
     if old.shape != new.shape:
         return 1.0
     kept = (old.unsqueeze(2) == new.unsqueeze(1)).any(dim=2).to(torch.float64)
     return float(1.0 - kept.mean().item())
+
+
+def mean_cosine_displacement(coords: torch.Tensor, origin: torch.Tensor) -> float:
+    """1 − mean cosine vs a reference placement. 0 = unmoved on the sphere."""
+    if coords.numel() == 0 or origin.numel() == 0 or coords.shape != origin.shape:
+        return 0.0
+    cos = (coords.to(torch.float64) * origin.to(torch.float64)).sum(dim=1).clamp(-1.0, 1.0)
+    return float(1.0 - cos.mean().item())
+
+
+def geometry_spread_metrics(
+    coords: torch.Tensor, neighbors: torch.Tensor
+) -> dict[str, float]:
+    """Spread vs collapse on the unit sphere. Measurement, not a faculty.
+
+    `concentration` is ||mean coord||: ~0 well-spread, ~1 collapsed to a pole.
+    Neighbor cosine/angle describe local packing.
+    """
+    if coords.numel() == 0:
+        return {"concentration": 0.0, "mean_nn_cosine": 0.0, "mean_nn_angle": 0.0}
+    pts = coords.to(torch.float64)
+    concentration = float(pts.mean(dim=0).norm().item())
+    if neighbors.ndim != 2 or int(neighbors.shape[1]) <= 0:
+        return {
+            "concentration": concentration,
+            "mean_nn_cosine": 0.0,
+            "mean_nn_angle": 0.0,
+        }
+    nbr = pts[neighbors]
+    cos = (pts.unsqueeze(1) * nbr).sum(dim=2).clamp(-1.0, 1.0)
+    mean_cos = float(cos.mean().item())
+    return {
+        "concentration": concentration,
+        "mean_nn_cosine": mean_cos,
+        "mean_nn_angle": float(torch.acos(cos).mean().item()),
+    }
 
 
 def unit_normalize(coords: torch.Tensor) -> torch.Tensor:

@@ -16,12 +16,15 @@ from typing import Any, Dict, List, Optional, Sequence
 from environments import make_environment
 from experiments.local_p1_confirm import WINDOWS, simulate_windowed, window_means
 from experiments.report import write_run
-from kernel.permissions import Field
+from experiments.upgrade_metrics import (
+    field_activity,
+    geometry_rebuild_summary,
+    impulse_decay_probe,
+    impulse_decay_scalars,
+)
 from main import config_from_protocol, load_protocol
 from organism import Organism
 from storage.hashing import complete_state_hash, protocol_hash, source_hash
-from substrate.sphere import NeuralSphere
-from substrate.sphere_geometry import neighbor_identity_turnover
 
 CONFIRM_SEEDS = [1, 2, 3, 4, 5, 11, 21, 42, 73, 101]
 LR_PRED = 0.001
@@ -72,8 +75,11 @@ def run_comparison(
                     "delta_R": pair["delta_R"],
                     "delta_G": pair["delta_G"],
                     "turnover_G": pair.get("turnover_G"),
+                    "churn_mean_G": pair.get("churn_mean_G"),
                     "core_absH_R": pair.get("core_absH_R"),
                     "outer_absH_R": pair.get("outer_absH_R"),
+                    "core_saturation_frac_R": pair.get("core_saturation_frac_R"),
+                    "outer_saturation_frac_R": pair.get("outer_saturation_frac_R"),
                 }
             )
         )
@@ -92,16 +98,24 @@ def run_comparison(
         "mean_mse_G": _mean(r["mse_G"] for r in online_rows),
         "mean_turnover_B": _mean(r["turnover_B"] for r in online_rows),
         "mean_turnover_G": _mean(r["turnover_G"] for r in online_rows),
+        "mean_churn_mean_G": _mean(r["churn_mean_G"] for r in online_rows),
+        "mean_core_saturation_frac_B": _mean(r["core_saturation_frac_B"] for r in online_rows),
+        "mean_core_saturation_frac_R": _mean(r["core_saturation_frac_R"] for r in online_rows),
+        "mean_outer_saturation_frac_R": _mean(r["outer_saturation_frac_R"] for r in online_rows),
         "source_hash": src_hash,
         "created_utc": datetime.now(timezone.utc).isoformat(),
         "question": (
-            "Do radial-only timescales and geometry-only surface motion "
-            "each change the local-P1 prediction baseline without being combined?"
+            "Does a heterogeneous timescale prior produce better useful "
+            "computation without CORE saturation, and does surface geometry "
+            "reorganize (churn/spread) rather than sit still? "
+            "Different τ by field is imposed, not a discovery."
         ),
         "method": (
             "matched B/R/G on local-sphere-v1; same seed/stream; "
             "lr_pred=0.001; B flags off; R radial_timescales only; "
-            "G learnable_geometry only; exact_knn_v1 periodic"
+            "G learnable_geometry only; exact_knn_v1 periodic; "
+            "saturation_frac |H|>=0.99; impulse-decay probe after training; "
+            "per-rebuild geometry churn"
         ),
         "not_confirmed": True,
     }
@@ -136,11 +150,6 @@ def _execute(
     spec["features"]["plasticity"] = True
     cfg = config_from_protocol(spec)
     organism = Organism(cfg)
-    start_neighbors = {
-        module.id: module.neighbors.detach().clone()
-        for module in organism.kernel.registry
-        if isinstance(module, NeuralSphere)
-    }
     env_spec = dict(spec.get("environment") or {})
     env_type = env_spec.pop("type", "signal_prediction")
     env = make_environment(
@@ -152,7 +161,17 @@ def _execute(
     n_ticks = int(ticks if ticks is not None else spec.get("ticks", 20000))
     inner = int(spec.get("inner_ticks", 6))
     start_hash = complete_state_hash(organism.kernel)
-    metrics_rows, step_mses = simulate_windowed(organism, env, n_ticks, inner)
+    sat_series = {"core": [], "middle": [], "outer": []}
+
+    def _on_step(org: Organism, _step: int) -> None:
+        snap = field_activity(org)
+        for field_name in sat_series:
+            sat_series[field_name].append(float(snap[f"{field_name}_saturation_frac"]))
+
+    metrics_rows, step_mses = simulate_windowed(
+        organism, env, n_ticks, inner, on_step=_on_step
+    )
+    extras = _field_extras(organism, sat_series)
     report = write_run(
         out_dir=out_dir,
         protocol_path=protocol_path,
@@ -165,8 +184,12 @@ def _execute(
         run_protocol_hash=protocol_hash(spec),
         write_checkpoint=False,
     )
+    probe = impulse_decay_probe(organism)
+    (out_dir / "impulse_decay.json").write_text(
+        json.dumps(probe, indent=2), encoding="utf-8"
+    )
+    extras.update(impulse_decay_scalars(probe))
     windows = window_means(step_mses, WINDOWS)
-    extras = _field_extras(organism, start_neighbors)
     report["metrics"].update(windows)
     report["metrics"].update(extras)
     (out_dir / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
@@ -174,39 +197,45 @@ def _execute(
 
 
 def _field_extras(
-    organism: Organism, start_neighbors: Dict[int, Any]
+    organism: Organism, sat_series: Dict[str, List[float]]
 ) -> Dict[str, float]:
-    extras: Dict[str, float] = {}
-    turnovers: List[float] = []
-    for field in (Field.CORE, Field.MIDDLE, Field.OUTER):
-        abs_h: List[float] = []
-        leaks: List[float] = []
-        for module in organism.kernel.registry:
-            if not isinstance(module, NeuralSphere) or module.field is not field:
-                continue
-            abs_h.append(float(module.H.abs().mean().item()))
-            leaks.append(float(module.leak))
-            start = start_neighbors.get(module.id)
-            if start is not None:
-                turnovers.append(neighbor_identity_turnover(start, module.neighbors))
-        extras[f"{field.value}_absH"] = _mean(abs_h)
-        extras[f"{field.value}_leak"] = _mean(leaks)
-    extras["turnover"] = _mean(turnovers)
+    extras = field_activity(organism)
+    extras.update(geometry_rebuild_summary(organism))
+    for field_name, series in sat_series.items():
+        extras[f"{field_name}_saturation_frac_mean"] = _mean(series)
     return extras
 
 
 def _arm_fields(name: str, report: Dict[str, Any], extras: Dict[str, float]) -> Dict[str, Any]:
     metrics = report.get("metrics") or {}
-    return {
+    keys = (
+        "turnover",
+        "churn_mean",
+        "turnover_cumul",
+        "geom_concentration",
+        "geom_displacement",
+        "geom_nn_cosine",
+        "core_absH",
+        "middle_absH",
+        "outer_absH",
+        "core_saturation_frac",
+        "middle_saturation_frac",
+        "outer_saturation_frac",
+        "core_saturation_frac_mean",
+        "outer_saturation_frac_mean",
+        "core_leak",
+        "outer_leak",
+        "core_decay_half_life",
+        "outer_decay_half_life",
+        "core_impulse_sat0",
+    )
+    out = {
         f"mse_{name}": float(metrics.get("internal_prediction_mse") or 0.0),
         f"mse_tail_{name}": float(metrics.get("internal_prediction_mse_tail") or 0.0),
-        f"turnover_{name}": float(extras.get("turnover") or 0.0),
-        f"core_absH_{name}": float(extras.get("core_absH") or 0.0),
-        f"middle_absH_{name}": float(extras.get("middle_absH") or 0.0),
-        f"outer_absH_{name}": float(extras.get("outer_absH") or 0.0),
-        f"core_leak_{name}": float(extras.get("core_leak") or 0.0),
-        f"outer_leak_{name}": float(extras.get("outer_leak") or 0.0),
     }
+    for key in keys:
+        out[f"{key}_{name}"] = float(extras.get(key) or 0.0)
+    return out
 
 
 def _delta(mse_b: float, mse_arm: float) -> float:

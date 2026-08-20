@@ -20,12 +20,24 @@ from substrate.binary_vm import FIELD_MIDDLE, TYPE_SPHERE, Instruction, Opcode
 from substrate.module import PlasticityContext
 from substrate.plasticity import PlasticityConfig
 from substrate.sphere import NeuralSphere
+from experiments.upgrade_metrics import (
+    SATURATION_ABS,
+    field_activity,
+    geometry_rebuild_summary,
+    half_life,
+    impulse_decay_probe,
+    saturation_frac,
+)
 from substrate.sphere_geometry import (
     DEFAULT_NEIGHBORS,
     EXACT_KNN_V1,
     GEOMETRY_FIBONACCI_V1,
+    fibonacci_sphere_coords,
+    geometry_spread_metrics,
+    nearest_neighbors,
     neighbor_identity_turnover,
     remap_neighbor_weights,
+    unit_normalize,
 )
 
 
@@ -392,3 +404,88 @@ def test_default_off_local_p1_twins_and_v2_008_b_match():
     assert g.flags.learnable_geometry is True
     assert g.geometry.knn_algorithm == EXACT_KNN_V1
     assert complete_state_hash(Organism(p).kernel) == complete_state_hash(Organism(b).kernel)
+
+
+def test_saturation_frac_detects_clip_boundary():
+    ones = torch.ones(8)
+    zeros = torch.zeros(8)
+    mixed = torch.tensor([1.0, -1.0, 0.0, 0.5, 0.99, 0.98, -0.99, 0.2])
+    assert saturation_frac(ones) == 1.0
+    assert saturation_frac(zeros) == 0.0
+    assert saturation_frac(mixed, threshold=SATURATION_ABS) == pytest.approx(4 / 8)
+    org = Organism(tiny_config(0, flags=FeatureFlags(radial_timescales=True)))
+    for module in org.kernel.registry:
+        if module.name.startswith("Core-"):
+            module.H = torch.ones(module.n_points)
+    snap = field_activity(org)
+    assert snap["core_saturation_frac"] == pytest.approx(1.0)
+    assert 0.0 <= snap["outer_saturation_frac"] <= 1.0
+
+
+def test_geometry_spread_distinguishes_collapse_from_fibonacci():
+    n = 32
+    k = 8
+    fib = fibonacci_sphere_coords(n).to(torch.float32)
+    fib_nb = nearest_neighbors(fib, k)
+    spread = geometry_spread_metrics(fib, fib_nb)
+    collapsed = unit_normalize(torch.tensor([[0.0, 0.0, 1.0]]).repeat(n, 1) + 1e-3)
+    col_nb = nearest_neighbors(collapsed, k)
+    tight = geometry_spread_metrics(collapsed, col_nb)
+    assert tight["concentration"] > spread["concentration"]
+    assert tight["mean_nn_cosine"] > spread["mean_nn_cosine"]
+
+
+def test_geometry_rebuild_log_records_churn_not_only_start_end():
+    sphere = _sphere(16, seed=8, learnable_geometry=True, lr_geom=0.4, knn_recompute_every=1)
+    sphere.H = torch.zeros(sphere.n_points)
+    sphere.H[0] = 1.0
+    sphere.H[int(sphere.neighbors[0, 0])] = 1.0
+    for _ in range(8):
+        sphere._update_geometry()
+    assert sphere._knn_rebuilds == 8
+    assert len(sphere._geom_churn) == 8
+    assert len(sphere._geom_cumul) == 8
+    assert len(sphere._geom_concentration) == 8
+    org = Organism(
+        tiny_config(
+            2,
+            flags=FeatureFlags(learnable_geometry=True),
+        )
+    )
+    summary = geometry_rebuild_summary(org)
+    assert "churn_mean" in summary
+    assert "geom_concentration" in summary
+    assert "geom_displacement" in summary
+    assert summary["turnover"] == pytest.approx(0.0)
+
+
+def test_impulse_decay_probe_freezes_learning_and_restores():
+    org = Organism(
+        tiny_config(
+            2,
+            flags=FeatureFlags(radial_timescales=True, plasticity=True),
+            plasticity=PlasticityConfig(enabled=True, lr_pred=0.001),
+        )
+    )
+    core = org.kernel.registry.require("Core-0")
+    outer = org.kernel.registry.require("Input")
+    assert core._plasticity.config.enabled is True
+    lr_before = float(core.lr_geom)
+    probe = impulse_decay_probe(org, steps=6)
+    assert core._plasticity.config.enabled is True
+    assert float(core.lr_geom) == pytest.approx(lr_before)
+    assert len(probe["core_decay_absH"]) == 7
+    assert len(probe["outer_decay_absH"]) == 7
+    assert probe["core_impulse_sat0"] >= 0.0
+    assert half_life([1.0, 0.8, 0.4, 0.1]) == 2.0
+    assert core.leak < outer.leak
+
+
+def test_v2_008_arms_stay_exclusive():
+    b = config_from_protocol(load_protocol(Path("experiments") / "v2-008-B.yaml"))
+    r = config_from_protocol(load_protocol(Path("experiments") / "v2-008-R.yaml"))
+    g = config_from_protocol(load_protocol(Path("experiments") / "v2-008-G.yaml"))
+    assert b.flags.radial_timescales is False and b.flags.learnable_geometry is False
+    assert r.flags.radial_timescales is True and r.flags.learnable_geometry is False
+    assert g.flags.radial_timescales is False and g.flags.learnable_geometry is True
+    assert b.plasticity.lr_pred == r.plasticity.lr_pred == g.plasticity.lr_pred == 0.001

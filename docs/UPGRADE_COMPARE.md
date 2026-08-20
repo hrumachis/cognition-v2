@@ -16,10 +16,16 @@ This is **not** a numbered phase. Flags stay off on Local-P1.
 Same seed, weights family, period-4 stream, inner ticks. No Hebbian,
 routing, or Workbench.
 
-Questions:
+Questions (the interesting ones — different \(\tau\) by field is *imposed*):
 
-- R vs B: different field retention horizons without damaging prediction?
-- G vs B: useful stable topology change rather than random neighbor churn?
+- R vs B: does the timescale prior produce better useful computation
+  **without** CORE sitting on the clip boundary (`saturation_frac`,
+  `|H_i|\ge 0.99`)? Impulse-decay curves after training are the
+  retention measurement. Later: does information segregate by temporal
+  scale without being told what it means?
+- G vs B: per-rebuild churn \(T_t\), cumulative \(T_{0,t}\), coordinate
+  displacement, and concentration (spread vs collapse) — organizing,
+  churning, collapsing, or not moving?
 
 ## Commands
 
@@ -30,7 +36,11 @@ python main.py run experiments/v2-008-R.yaml
 python main.py run experiments/v2-008-G.yaml
 ```
 
-Do not freeze a Local-P2 from an unconfirmed or combined-flag run.
+Reports include per-field `saturation_frac` (end and mean over outer
+steps), an `impulse_decay.json` probe, and geometry rebuild stats
+(`churn_mean`, `turnover_cumul`, `geom_concentration`,
+`geom_displacement`, `geom_nn_cosine`). Do not tune leak. Do not freeze
+a Local-P2 from an unconfirmed or combined-flag run.
 
 ## Developmental 3-seed / 200-tick run
 

@@ -13,7 +13,7 @@ import json
 import statistics
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from environments import make_environment
 from experiments.phase1_transfer import extract_w_pred, implant_w_pred
@@ -148,7 +148,13 @@ def window_means(step_mses: Sequence[Optional[float]], windows: Sequence[int] = 
     return out
 
 
-def simulate_windowed(organism: Organism, env: Any, ticks: int, inner: int) -> tuple[list[dict], list[Optional[float]]]:
+def simulate_windowed(
+    organism: Organism,
+    env: Any,
+    ticks: int,
+    inner: int,
+    on_step: Optional[Callable[[Organism, int], None]] = None,
+) -> tuple[list[dict], list[Optional[float]]]:
     last_only = bool(getattr(env, "one_action_per_step", False))
     obs = env.reset()
     organism.inject(obs)
@@ -174,6 +180,8 @@ def simulate_windowed(organism: Organism, env: Any, ticks: int, inner: int) -> t
         step_mses.append(step_mse)
         row = {"step": step_i, **env.metrics(), "internal_mse_step": step_mse}
         metrics_rows.append(row)
+        if on_step is not None:
+            on_step(organism, step_i)
         if env.done():
             break
         nxt = env.observe()

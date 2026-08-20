@@ -23,8 +23,11 @@ from substrate.sphere_geometry import (
     EXACT_KNN_V1,
     GEOMETRY_FIBONACCI_V1,
     build_geometry,
+    geometry_spread_metrics,
     geometry_step,
+    mean_cosine_displacement,
     nearest_neighbors,
+    neighbor_identity_turnover,
     remap_neighbor_weights,
 )
 
@@ -128,6 +131,15 @@ class NeuralSphere(Module):
         self.coords = coords.to(device=device, dtype=dtype)
         self.neighbors = neighbors.to(device=device)
         self.k_neighbors = int(self.neighbors.shape[1])
+        # Diagnostics only. Not hashed, not a faculty.
+        self._geom_coords0 = self.coords.detach().clone()
+        self._geom_neighbors0 = self.neighbors.detach().clone()
+        self._knn_rebuilds = 0
+        self._geom_churn: List[float] = []
+        self._geom_cumul: List[float] = []
+        self._geom_concentration: List[float] = []
+        self._geom_nn_cosine: List[float] = []
+        self._geom_displacement: List[float] = []
         self.w_h_self, self.W_h_local = _init_local_recurrent(
             n_points,
             self.k_neighbors,
@@ -455,7 +467,22 @@ class NeuralSphere(Module):
                 self.neighbors = new_nb
                 self.k_neighbors = int(new_nb.shape[1])
                 self.normalize_local_recurrence()
+            self._record_geometry_rebuild(old_nb, self.neighbors, new_coords)
         self.coords = new_coords
+
+    def _record_geometry_rebuild(
+        self,
+        old_nb: torch.Tensor,
+        new_nb: torch.Tensor,
+        coords: torch.Tensor,
+    ) -> None:
+        self._knn_rebuilds += 1
+        spread = geometry_spread_metrics(coords, new_nb)
+        self._geom_churn.append(neighbor_identity_turnover(old_nb, new_nb))
+        self._geom_cumul.append(neighbor_identity_turnover(self._geom_neighbors0, new_nb))
+        self._geom_concentration.append(float(spread["concentration"]))
+        self._geom_nn_cosine.append(float(spread["mean_nn_cosine"]))
+        self._geom_displacement.append(mean_cosine_displacement(coords, self._geom_coords0))
 
     def reset_state(self) -> None:
         super().reset_state()

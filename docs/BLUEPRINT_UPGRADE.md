@@ -104,9 +104,11 @@ protocol as Local-P1:
 
 `python main.py compare-upgrade`
 
-Questions: does radial-only produce different retention horizons across
-fields without damaging prediction? Does geometry-only produce stable
-topology change rather than random neighbor churn?
+Questions: does a heterogeneous timescale prior produce better useful
+computation without CORE saturation? Does surface geometry reorganize
+(per-rebuild churn, spread/collapse) rather than sit still? Different
+\(\tau\) by field is imposed, not a discovery. Do not interpret an R
+advantage while CORE `saturation_frac` is unreported.
 
 ## What this is not
 
