@@ -1,0 +1,17 @@
+{
+  "name": "v2-008-R",
+  "phase": "upgrade",
+  "seed": 42,
+  "source_hash": "d3361262b3cf67753803a7655600dcebe5fc92700742f8d50149c6a245d646f5",
+  "protocol_hash": "78ae9ee9a1c8e959f7b2ecfc80c5ae1c08c262602becd2be69654d7483d5beb9",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "9ea3a00e599e209c2e2fb992268a99e2b21b60091100670d6d04fc8a7240bdbf",
+  "end_state_hash": "20e7176a5b52875f4c24096567a58d17635975351724cccb4bfda5841c1bfbb6",
+  "end_trace_hash": "21326ef93af520259c7c99d241ef92ddf1201a9710cfcda81270c9a10e29b0fd",
+  "clock": 1801,
+  "ticks": 300,
+  "ticks_yaml": 20000,
+  "created_utc": "2026-08-20T07:49:59.485235+00:00"
+}
