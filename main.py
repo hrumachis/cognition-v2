@@ -381,6 +381,9 @@ def run_protocol(
     run_protocol_hash = protocol_hash(spec)
     cfg = config_from_protocol(spec)
     organism = Organism(cfg)
+    from experiments.retention_metrics import snapshot_r
+
+    r_initial = snapshot_r(organism)
     env_spec = dict(spec.get("environment") or {})
     env_type = env_spec.pop("type", "signal_prediction")
     env = make_environment(
@@ -504,6 +507,7 @@ def run_protocol(
         run_source_hash=run_source_hash,
         run_protocol_hash=run_protocol_hash,
         extra_metrics=attractor_metrics(output_log),
+        r_initial=r_initial,
     )
     print(json.dumps(report, indent=2))
     print(f"wrote {out_dir}")

@@ -27,6 +27,7 @@ MEMORY_LAGS = (1, 4, 8, 12)
 
 class CuedModeEnv(Environment):
     name = "cued_mode"
+    one_action_per_step = True
 
     def __init__(
         self,
@@ -209,6 +210,8 @@ class CuedModeEnv(Environment):
             "prediction_mse_tail": sum(tail) / max(1, len(tail)),
             "hold_min": float(self.hold_min),
             "hold_max": float(self.hold_max),
+            "n_eval": float(len(self._eval_rows)),
+            "one_action_per_step": float(bool(self.one_action_per_step)),
         }
         amb = [row for row in self._eval_rows if row["ambiguous"]]
         out["uncued_ambiguous_n"] = float(len(amb))

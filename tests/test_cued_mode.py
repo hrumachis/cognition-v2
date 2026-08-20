@@ -87,6 +87,8 @@ def test_memory_metrics_include_uncued_ambiguous_and_lags():
     assert "uncued_ambiguous_n" in m
     assert "uncued_ambiguous_acc" in m
     assert "uncued_ambiguous_mse" in m
+    assert m["n_eval"] == 12.0
+    assert m["one_action_per_step"] == 1.0
     for lag in (1, 4, 8, 12):
         assert f"memory_lag_{lag}_mse" in m
         assert f"memory_lag_{lag}_acc" in m
@@ -120,6 +122,7 @@ def test_inspect_run_reads_report_keys(tmp_path: Path):
             "dominant_period": 2,
             "n_unique_patterns": 4,
         },
+        "retention": {"has_initial": True, "all": {"frac_changed": 0.0}},
     }
     (tmp_path / "report.json").write_text(json.dumps(payload), encoding="utf-8")
     out = inspect_run(tmp_path)
@@ -128,6 +131,11 @@ def test_inspect_run_reads_report_keys(tmp_path: Path):
     assert out["ticks"] == 300
     assert out["memory_lag_4_acc"] is None
     assert "uncued_ambiguous_acc" in INSPECT_KEYS
+    assert "all_r_frac_changed" in INSPECT_KEYS
+    assert "core_saturation_frac" in INSPECT_KEYS
+    assert out["all_r_frac_changed"] is None
+    assert out["n_eval"] is None
+    assert out["retention"]["has_initial"] is True
     args = build_parser().parse_args(["inspect-run", str(tmp_path)])
     assert args.cmd == "inspect-run"
     assert run_inspect(tmp_path) == 0

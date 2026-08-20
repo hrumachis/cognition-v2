@@ -17,6 +17,7 @@ from environments import make_environment
 from experiments.local_p1_confirm import WINDOWS, simulate_windowed, window_means
 from experiments.attractor import attractor_metrics
 from experiments.report import stamp_ticks, write_run
+from experiments.retention_metrics import snapshot_r
 from experiments.upgrade_metrics import (
     field_activity,
     geometry_rebuild_summary,
@@ -265,6 +266,7 @@ def _execute(
     n_ticks = stamp_ticks(spec, ticks)
     cfg = config_from_protocol(spec)
     organism = Organism(cfg)
+    r_initial = snapshot_r(organism)
     env_spec = dict(spec.get("environment") or {})
     env_type = env_spec.pop("type", "signal_prediction")
     env = make_environment(
@@ -391,6 +393,7 @@ def _execute(
         run_source_hash=source,
         run_protocol_hash=protocol_hash(spec),
         write_checkpoint=False,
+        r_initial=r_initial,
     )
     probe = impulse_decay_probe(organism)
     (out_dir / "impulse_decay.json").write_text(

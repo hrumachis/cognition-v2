@@ -1,7 +1,8 @@
 # Developmental cued-mode baseline. Not a frozen phase.
 # Question: does existing recurrent state retain a disappearing cue?
 # Only lr_pred=0.001. Recurrent weights and r stay frozen (lr_r=0).
-# Do not tune lr_pred. One seed, short horizon first.
+# 300-step seed-1 already scored 0% uncued-ambiguous. Do not add seeds.
+# Re-run only to populate r-change / saturation keys. Do not tune lr_pred.
 name: v2-009-cued-mode
 phase: developmental
 seed: 1

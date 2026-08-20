@@ -49,8 +49,10 @@ organism test. Developmental memory work uses `cued_mode`
 (`experiments/v2-009-cued-mode.yaml`): two cycles, cue only at a mode
 switch, stretch lengths jittered from the env seed (not a period-32
 clock). The baseline is prediction-only (`lr_pred=0.001`, `lr_r=0`).
-`v2-009-cued-mode-R` adds `lr_r=0.01` only if that forgets. Reports
-include uncued-ambiguous accuracy and memory-lag curves.
+`v2-009-cued-mode-R` is the matched `lr_r=0.01` arm; both 300-step
+runs scored 0% uncued-ambiguous. `CuedModeEnv` scores one Output per
+outer step. Reports include uncued-ambiguous accuracy, memory-lag
+curves, per-field \(r\) change, and CORE/MIDDLE/OUTER saturation.
 `python main.py inspect-run` prints those keys. Do not resume the
 3×5000 clock ladder. `--live` does not change hashes
 (`docs/LIVE_MONITOR.md`).

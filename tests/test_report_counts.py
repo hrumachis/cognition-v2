@@ -47,3 +47,8 @@ def test_write_run_labels_trace_window_vs_cumulative(tmp_path: Path):
     )
     assert "n_unique_patterns" in metrics
     assert "dominant_period" in metrics
+    assert "core_saturation_frac" in metrics
+    assert "middle_saturation_frac" in metrics
+    assert "outer_saturation_frac" in metrics
+    assert "all_r_final_mean" in metrics
+    assert "retention" in report

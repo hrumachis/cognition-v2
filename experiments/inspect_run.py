@@ -1,4 +1,4 @@
-"""Print the cued-mode / attractor keys from a finished run directory.
+"""Print cued-mode, attractor, r-change, and saturation keys from a run.
 
 Host-only. Does not construct an organism or consume RNG.
 """
@@ -14,6 +14,9 @@ INSPECT_KEYS = (
     "uncued_ambiguous_acc",
     "uncued_ambiguous_mse",
     "uncued_ambiguous_n",
+    "n_eval",
+    "n_outputs",
+    "one_action_per_step",
     "memory_lag_1_acc",
     "memory_lag_4_acc",
     "memory_lag_8_acc",
@@ -31,6 +34,32 @@ INSPECT_KEYS = (
     "prediction_mse_tail",
     "ticks",
     "ticks_yaml",
+    "core_saturation_frac",
+    "middle_saturation_frac",
+    "outer_saturation_frac",
+    "core_absH",
+    "middle_absH",
+    "outer_absH",
+    "r_has_initial",
+    "all_r_initial_mean",
+    "all_r_final_mean",
+    "all_r_delta_mean",
+    "all_r_delta_abs_mean",
+    "all_r_frac_changed",
+    "all_r_frac_bound0",
+    "all_r_frac_bound1",
+    "core_r_initial_mean",
+    "core_r_final_mean",
+    "core_r_delta_mean",
+    "core_r_frac_changed",
+    "middle_r_initial_mean",
+    "middle_r_final_mean",
+    "middle_r_delta_mean",
+    "middle_r_frac_changed",
+    "outer_r_initial_mean",
+    "outer_r_final_mean",
+    "outer_r_delta_mean",
+    "outer_r_frac_changed",
 )
 
 
@@ -49,6 +78,8 @@ def inspect_run(run_dir: Path) -> Dict[str, Any]:
             out[key] = metrics[key]
         else:
             out[key] = None
+    if "retention" in report:
+        out["retention"] = report["retention"]
     return out
 
 

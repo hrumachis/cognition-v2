@@ -36,6 +36,7 @@ def write_run(
     run_protocol_hash: str,
     write_checkpoint: bool = True,
     extra_metrics: Dict[str, Any] | None = None,
+    r_initial: Dict[int, Any] | None = None,
 ) -> Dict[str, Any]:
     out_dir.mkdir(parents=True, exist_ok=True)
     if write_checkpoint:
@@ -68,6 +69,12 @@ def write_run(
     compute["cumulative_activation_count"] = int(
         sum(int(getattr(m, "_activation_count", 0)) for m in organism.kernel.registry)
     )
+    from experiments.retention_metrics import r_change_metrics, r_change_report
+    from experiments.upgrade_metrics import field_activity
+
+    host_metrics = dict(field_activity(organism))
+    host_metrics.update(r_change_metrics(organism, r_initial))
+    retention = r_change_report(organism, r_initial)
     metrics = {
         **env_metrics,
         "external_output_next_pattern_mse": env_metrics.get("prediction_mse"),
@@ -85,6 +92,7 @@ def write_run(
         "cumulative_activation_count": compute["cumulative_activation_count"],
         "trace_capped": float(compute["trace_capped"]),
         **organism.kernel.traces.actuator_metrics(),
+        **host_metrics,
         **(extra_metrics or {}),
     }
 
@@ -114,6 +122,7 @@ def write_run(
         "connections": len(organism.kernel.connections),
         "trace_events": len(organism.kernel.traces.events),
         "compute": compute,
+        "retention": retention,
     }
     (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     (out_dir / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")

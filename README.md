@@ -104,8 +104,11 @@ kernel cumulative counts and include Output attractor stats. The
 period-4 clock is not the next organism test; `cued_mode` is
 (`experiments/v2-009-cued-mode.yaml`, `docs/CUED_MODE.md`). Baseline is
 prediction-only (`lr_pred=0.001`, `lr_r=0`). `v2-009-cued-mode-R` is
-the matched `lr_r=0.01` arm if that forgets. `inspect-run` prints the
-memory and attractor keys from a finished `report.json`.
+the matched `lr_r=0.01` arm; both 300-step seed-1 runs scored 0%
+uncued-ambiguous. Do not add seeds. Reports record per-field \(r\)
+change and CORE/MIDDLE/OUTER saturation. `CuedModeEnv` scores one
+Output per outer step. `inspect-run` prints memory, attractor, \(r\),
+and saturation keys from a finished `report.json`.
 
 ## Phase 0 must pass first
 
