@@ -1,0 +1,17 @@
+{
+  "name": "v2-009-cued-mode",
+  "phase": "developmental",
+  "seed": 1,
+  "source_hash": "44ba4750964d53d1f035fa2c44952f2b41ed735cc7fc9333625acd168c1f503f",
+  "protocol_hash": "c2aa40ae530002931578cd30975bb16c0983aaa9519f547c807d55b03eacec4e",
+  "torch_version": "2.10.0+cu128",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "start_state_hash": "ee9ded3588d0e935b76b9691580e4c45ee56709ae74570d380ea9ebde882dee4",
+  "end_state_hash": "ceb98efbfafe887cba220791082194cac85e6c9b79d81245fad02e80ca8b9ed0",
+  "end_trace_hash": "05c9388b2d67b389c8b209f2119e7efb93f1b9153fd1ef056c5df3f22bc37281",
+  "clock": 1801,
+  "ticks": 300,
+  "ticks_yaml": 1000,
+  "created_utc": "2026-08-20T14:41:55.080715+00:00"
+}
