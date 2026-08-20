@@ -15,7 +15,8 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from environments import make_environment
 from experiments.local_p1_confirm import WINDOWS, simulate_windowed, window_means
-from experiments.report import write_run
+from experiments.attractor import attractor_metrics
+from experiments.report import stamp_ticks, write_run
 from experiments.upgrade_metrics import (
     field_activity,
     geometry_rebuild_summary,
@@ -261,6 +262,7 @@ def _execute(
     spec["plasticity"]["homeostatic_rate"] = 0
     spec.setdefault("features", {})
     spec["features"]["plasticity"] = True
+    n_ticks = stamp_ticks(spec, ticks)
     cfg = config_from_protocol(spec)
     organism = Organism(cfg)
     env_spec = dict(spec.get("environment") or {})
@@ -271,7 +273,6 @@ def _execute(
         input_size=cfg.input_size,
         **env_spec,
     )
-    n_ticks = int(ticks if ticks is not None else spec.get("ticks", 20000))
     inner = int(spec.get("inner_ticks", 6))
     start_hash = complete_state_hash(organism.kernel)
     sat_series = {"core": [], "middle": [], "outer": []}
@@ -279,6 +280,7 @@ def _execute(
     skip_reset = False
     metrics_prior: list = []
     mses_prior: list = []
+    output_log: list = []
     from experiments.resume import live_dir as _live_dir
     from experiments.resume import load_experiment, save_experiment, ExperimentInterrupted
 
@@ -306,6 +308,7 @@ def _execute(
         mses_prior = list(loaded["step_mses"])
         sat_series = loaded.get("sat_series") or sat_series
         start_hash = str(loaded.get("start_hash") or start_hash)
+        output_log = list(loaded.get("output_log") or [])
 
     def _on_step(org: Organism, _step: int) -> None:
         snap = field_activity(org)
@@ -343,6 +346,7 @@ def _execute(
             metrics_rows=rows,
             step_mses=mses,
             sat_series=sat_series,
+            output_log=output_log,
             resume_meta={
                 "kind": "upgrade-arm",
                 "source_hash": source,
@@ -370,10 +374,12 @@ def _execute(
             step_mses=mses_prior,
             checkpoint_every=checkpoint_every,
             checkpoint_fn=_ckpt,
+            output_log=output_log,
         )
     except ExperimentInterrupted:
         raise
     extras = _field_extras(organism, sat_series)
+    extras.update(attractor_metrics(output_log))
     report = write_run(
         out_dir=out_dir,
         protocol_path=protocol_path,
@@ -430,6 +436,12 @@ def _arm_fields(name: str, report: Dict[str, Any], extras: Dict[str, float]) -> 
         "core_decay_half_life",
         "outer_decay_half_life",
         "core_impulse_sat0",
+        "n_unique_patterns",
+        "dominant_period",
+        "mean_block_selectivity",
+        "lag1_similarity",
+        "lag2_similarity",
+        "lag4_similarity",
     )
     out = {
         f"mse_{name}": float(metrics.get("internal_prediction_mse") or 0.0),

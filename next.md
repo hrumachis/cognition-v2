@@ -1,21 +1,20 @@
 # next.md
 
-Resumable experiment checkpoints are in. Kernel `checkpoint.pt` is no
-longer the whole story: `live/experiment_state.pt` + `resume.json` hold
-environment, traces, metrics, and geometry diagnostics. Writes are
-atomic. Hash mismatch refuses. Ctrl+C saves after a completed outer
-step.
+Do **not** resume the 3×5000 B/R/G ladder. Seed 1 already showed B≈G
+externally, R slightly better but CORE 100% saturated, and a period-4
+clock is a poor organism test.
 
-**This patch:** host resume only. Architecture frozen. No training run.
+**This patch:**
+- compare-upgrade reports actual `ticks` plus `ticks_yaml`
+- reports label `trace_n_*` (capped window) vs `cumulative_*` counts
+- Output attractor diagnostic (unique patterns, lag 1–16, selectivity)
+- `cued_mode` env: A=0→1→2→3, B=0→3→2→1, cue only at mode switch
 
-Resume with:
+**Not done:** no training run. Do not continue seeds 2–3 of the clock
+protocol.
+
+Next *experiment*, when you choose to run one seed:
 
 ```bash
-python main.py compare-upgrade --resume experiments/runs/upgrade-compare-...
-```
-
-Recommended *next experiment*, when you choose to run it:
-
-```bash
-python main.py compare-upgrade --seeds 1,2,3 --ticks 5000 --checkpoint-every 250 --live --every 50
+python main.py run experiments/v2-009-cued-mode.yaml --ticks 300 --live --every 10
 ```

@@ -110,6 +110,13 @@ known. Do not treat an unconfirmed upgrade run as Local-P2. Do not tune
 `lr_pred` or leak. No GoalManager. `blueprint.md` is the founding
 thesis; `upgrade-blueprint.md` is only a pointer.
 
+A period-4 `signal_prediction` stream is a clock. Local internal
+prediction can succeed while Output collapses to a low-period attractor
+and external next-pattern error stays high; that mismatch is
+measurement only. `cued_mode` requires retaining which of two cycles is
+active after a disappearing cue. One seed that explains a failure beats
+replicating a clock.
+
 ## External measurements (not kernel rewards)
 
 - Capability: task performance reported by the environment

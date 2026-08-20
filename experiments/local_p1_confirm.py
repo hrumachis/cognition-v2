@@ -161,6 +161,7 @@ def simulate_windowed(
     step_mses: Optional[list] = None,
     checkpoint_every: int = 0,
     checkpoint_fn: Optional[Callable[[int, list, list], None]] = None,
+    output_log: Optional[list] = None,
 ) -> tuple[list[dict], list[Optional[float]]]:
     last_only = bool(getattr(env, "one_action_per_step", False))
     if skip_reset:
@@ -182,6 +183,8 @@ def simulate_windowed(
             chosen = outputs[-1:] if last_only and outputs else outputs
             last_events: list[Any] = []
             last_output = chosen[-1] if chosen else None
+            if output_log is not None and last_output is not None:
+                output_log.append(last_output.detach().cpu().flatten().clone())
             for payload in chosen:
                 events = env.receive(payload)
                 last_events.extend(events)

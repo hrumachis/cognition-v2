@@ -206,6 +206,9 @@ def _story_lines(
     if view is not None:
         lines.append(f"    saw       {view['input_symbol']}")
         lines.append(f"    next is   {view['target_symbol']}")
+        if view.get("mode"):
+            cue = "cue ON" if view.get("cued") else "cue off"
+            lines.append(f"    mode      {view['mode']} ({cue})")
     else:
         lines.append("    (no symbol view for this environment)")
     lines.append("")
@@ -312,6 +315,8 @@ def signal_prediction_view(
     env: Any, output: Optional[torch.Tensor]
 ) -> Optional[dict[str, Any]]:
     """Human view of the 4-block signal-prediction pattern. Read-only."""
+    if getattr(env, "name", "") == "cued_mode":
+        return _cued_mode_view(env, output)
     if getattr(env, "name", "") != "signal_prediction":
         return None
     period = int(getattr(env, "period", 4) or 4)
@@ -354,6 +359,40 @@ def signal_prediction_view(
         "mismatch_mse": mse,
         "env_bar": env_bar,
     }
+
+
+def _cued_mode_view(env: Any, output: Optional[torch.Tensor]) -> dict[str, Any]:
+    symbol = int(getattr(env, "_last_symbol", 0) or 0)
+    mode = str(getattr(env, "_last_mode", "A") or "A")
+    cued = bool(getattr(env, "_last_cued", False))
+    t_now = int(getattr(env, "t", 1)) - 1
+    nxt = env._symbol_at(t_now + 1) if hasattr(env, "_symbol_at") else symbol
+    view = {
+        "input_symbol": symbol,
+        "target_symbol": int(nxt),
+        "active_region": (0, 0),
+        "block_means": [],
+        "predicted_symbol": None,
+        "strongest_blocks": [],
+        "selective": False,
+        "mismatch_mse": None,
+        "env_bar": f"mode {mode} cue={'ON' if cued else 'off'}",
+        "mode": mode,
+        "cued": cued,
+    }
+    if output is not None and output.numel():
+        payload = max(1, int(output.numel()) - 2)
+        width = max(1, payload // 4)
+        means = []
+        for i in range(4):
+            sl = output.flatten()[i * width : (i + 1) * width]
+            means.append(float(sl.mean().item()) if sl.numel() else 0.0)
+        view["block_means"] = means
+        view["strongest_blocks"] = _strongest_blocks(means)
+        view["selective"] = (max(means) - min(means)) >= SELECT_MARGIN if means else False
+        if means:
+            view["predicted_symbol"] = int(max(range(len(means)), key=lambda i: means[i]))
+    return view
 
 
 def _event_mse(events: Sequence[Any]) -> Optional[float]:

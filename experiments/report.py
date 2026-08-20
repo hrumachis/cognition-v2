@@ -14,6 +14,15 @@ import torch
 from storage.hashing import complete_state_hash, complete_trace_hash
 
 
+def stamp_ticks(spec: Dict[str, Any], ticks: int | None = None) -> int:
+    """Record actual outer steps vs the YAML horizon. Mutates spec."""
+    yaml_ticks = int(spec.get("ticks", 32))
+    used = int(ticks) if ticks is not None else yaml_ticks
+    spec["ticks_yaml"] = yaml_ticks
+    spec["ticks"] = used
+    return used
+
+
 def write_run(
     *,
     out_dir: Path,
@@ -48,6 +57,16 @@ def write_run(
     internal = organism.kernel.traces.prediction_metrics()
     channels = organism.kernel.traces.channel_metrics()
     compute = organism.kernel.traces.compute_metrics()
+    traces = organism.kernel.traces
+    compute["n_signals_source"] = "trace_window"
+    compute["n_activations_source"] = "trace_window"
+    compute["trace_event_count"] = len(traces.events)
+    compute["trace_capacity"] = int(traces.capacity)
+    compute["trace_capped"] = bool(len(traces.events) >= traces.capacity)
+    compute["cumulative_signal_count"] = int(organism.kernel.resources.signal_count)
+    compute["cumulative_activation_count"] = int(
+        sum(int(getattr(m, "_activation_count", 0)) for m in organism.kernel.registry)
+    )
     metrics = {
         **env_metrics,
         "external_output_next_pattern_mse": env_metrics.get("prediction_mse"),
@@ -59,6 +78,11 @@ def write_run(
         "n_outputs": compute["n_outputs"],
         "n_route_decisions": compute["n_route_decisions"],
         "mean_route_width": compute["mean_route_width"],
+        "trace_n_signals": compute["n_signals"],
+        "trace_n_activations": compute["n_activations"],
+        "cumulative_signal_count": compute["cumulative_signal_count"],
+        "cumulative_activation_count": compute["cumulative_activation_count"],
+        "trace_capped": float(compute["trace_capped"]),
         **organism.kernel.traces.actuator_metrics(),
     }
 

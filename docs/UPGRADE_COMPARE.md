@@ -38,9 +38,17 @@ python main.py run experiments/v2-008-R.yaml --live --ticks 1000
 python main.py run experiments/v2-008-G.yaml
 ```
 
-Default CLI without `--seeds`/`--ticks` still uses the YAML 20k / 10-seed
-confirmation set. The next *development* run is 3 seeds × 5000 steps.
-`--live` does not change hashes (`docs/LIVE_MONITOR.md`).
+`--ticks` is stored as `ticks` with `ticks_yaml` for the original YAML
+horizon. `trace_n_signals` is the capped TraceLog window;
+`cumulative_signal_count` is the kernel whole-run counter. Reports also
+include Output attractor stats (`n_unique_patterns`, `dominant_period`,
+`mean_block_selectivity`, lag similarities).
+
+The period-4 clock (`signal_prediction`) is a substrate test, not an
+organism test. Developmental memory work uses `cued_mode`
+(`experiments/v2-009-cued-mode.yaml`): two cycles, cue only at a mode
+switch. Do not resume the 3×5000 clock ladder. `--live` does not change
+hashes (`docs/LIVE_MONITOR.md`).
 
 Reports include per-field `saturation_frac` (end and mean over outer
 steps), an `impulse_decay.json` probe, and geometry rebuild stats

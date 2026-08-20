@@ -358,12 +358,10 @@ def run_protocol(
     )
 
     spec = load_protocol(path)
-    yaml_ticks = int(spec.get("ticks", 32))
-    used_ticks = int(ticks) if ticks is not None else yaml_ticks
-    if ticks is not None:
-        spec = dict(spec)
-        spec["ticks_yaml"] = yaml_ticks
-        spec["ticks"] = used_ticks
+    spec = dict(spec)
+    from experiments.report import stamp_ticks
+
+    used_ticks = stamp_ticks(spec, ticks)
     # Freeze provenance before constructing the organism so a long run
     # cannot hash source that was edited after start.
     run_source_hash = source_hash()
