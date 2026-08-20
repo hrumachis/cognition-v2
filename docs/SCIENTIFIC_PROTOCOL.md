@@ -114,8 +114,10 @@ A period-4 `signal_prediction` stream is a clock. Local internal
 prediction can succeed while Output collapses to a low-period attractor
 and external next-pattern error stays high; that mismatch is
 measurement only. `cued_mode` requires retaining which of two cycles is
-active after a disappearing cue. One seed that explains a failure beats
-replicating a clock.
+active after a disappearing cue; stretch lengths are seed-jittered so
+the organism cannot count modulo 32. Score uncued ambiguous steps
+(current 0 or 2, cue off) and error vs distance from the last cue.
+One seed that explains a failure beats replicating a clock.
 
 ## External measurements (not kernel rewards)
 

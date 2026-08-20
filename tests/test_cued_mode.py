@@ -1,4 +1,4 @@
-"""Cued two-mode env: current symbol is not enough to know the next."""
+"""Cued two-mode env: retain the last cue, not a modulo clock."""
 
 from __future__ import annotations
 
@@ -7,65 +7,95 @@ import torch
 from environments.cued_mode import CuedModeEnv
 
 
-def test_same_symbol_zero_has_mode_dependent_next():
-    env = CuedModeEnv(seed=0, input_size=10, length=40, hold=16, period=4)
-    env.reset()
-    # t=4: still mode A, symbol 0, no cue (4 % 16 != 0)
-    for _ in range(4):
-        env.observe()
-    assert env._last_symbol == 0
-    assert env._last_mode == "A"
-    assert env._last_cued is False
-    assert env._symbol_at(env.t) == 1  # next is 1 in A
-    # t=20: mode B, symbol 0, no cue
-    env = CuedModeEnv(seed=0, input_size=10, length=40, hold=16, period=4)
-    env.reset()
-    for _ in range(20):
-        env.observe()
-    assert env._last_symbol == 0
-    assert env._last_mode == "B"
-    assert env._last_cued is False
-    assert env._symbol_at(env.t) == 3  # next is 3 in B
+def _env(seed: int = 0, length: int = 200) -> CuedModeEnv:
+    return CuedModeEnv(
+        seed=seed, input_size=10, length=length, hold_min=13, hold_max=31, period=4
+    )
 
 
-def test_cue_only_on_hold_boundary():
-    env = CuedModeEnv(seed=0, input_size=10, length=40, hold=16, period=4)
+def test_schedule_is_seed_deterministic_and_not_period_32():
+    a = _env(3)
+    b = _env(3)
+    c = _env(4)
+    assert a._modes[:80] == b._modes[:80]
+    assert a._cue_times == b._cue_times
+    assert a._modes[:80] != c._modes[:80]
+    assert any(a._mode_at(t) != a._mode_at(t + 32) for t in range(40))
+
+
+def test_cue_only_when_mode_switches():
+    env = _env(0)
+    assert env._cued_at(0)
+    for t in range(1, 80):
+        if env._cued_at(t):
+            assert env._mode_at(t) != env._mode_at(t - 1)
+        else:
+            assert env._mode_at(t) == env._mode_at(t - 1)
     obs0 = env.reset()
-    assert float(obs0[-2]) == 1.0
-    assert float(obs0[-1]) == 0.0
+    assert float(obs0[-2]) + float(obs0[-1]) == 1.0
     obs1 = env.observe()
     assert float(obs1[-2]) == 0.0
     assert float(obs1[-1]) == 0.0
-    env = CuedModeEnv(seed=0, input_size=10, length=40, hold=16, period=4)
-    env.reset()
-    for _ in range(15):
-        env.observe()
-    obs16 = env.observe()  # t=16, mode B, cue B
-    assert env._last_mode == "B"
-    assert env._last_cued is True
-    assert float(obs16[-1]) == 1.0
-    assert float(obs16[-2]) == 0.0
+
+
+def test_uncued_zero_next_depends_on_retained_mode():
+    env = _env(0, length=250)
+    found: dict[str, int] = {}
+    for t in range(1, 200):
+        if env._symbol_at(t) != 0:
+            continue
+        if env._cued_at(t):
+            continue
+        mode = env._mode_at(t)
+        if mode not in found:
+            found[mode] = t
+        if len(found) == 2:
+            break
+    assert set(found) == {"A", "B"}
+    next_a = env._symbol_at(found["A"] + 1)
+    next_b = env._symbol_at(found["B"] + 1)
+    assert next_a == 1
+    assert next_b == 3
 
 
 def test_receive_scores_next_symbol_not_cue():
-    env = CuedModeEnv(seed=0, input_size=10, length=8, hold=16, period=4)
-    env.reset()  # saw 0, next is 1
-    target = env._symbol_vec(1)
+    env = _env(0, length=8)
+    env.reset()
+    target = env._symbol_vec(env._symbol_at(1))
     events = env.receive(target)
     assert events
     assert events[0].data["mse"] == 0.0
-    assert events[0].data["next_symbol"] == 1
+    assert events[0].data["next_symbol"] == env._symbol_at(1)
+    assert "since_cue" in events[0].data
+    assert "ambiguous" in events[0].data
+
+
+def test_memory_metrics_include_uncued_ambiguous_and_lags():
+    env = _env(1, length=40)
+    env.reset()
+    for _ in range(12):
+        nxt = env._symbol_at(env.t)
+        env.receive(env._symbol_vec(nxt))
+        env.observe()
+    m = env.metrics()
+    assert "uncued_ambiguous_n" in m
+    assert "uncued_ambiguous_acc" in m
+    assert "uncued_ambiguous_mse" in m
+    for lag in (1, 4, 8, 12):
+        assert f"memory_lag_{lag}_mse" in m
+        assert f"memory_lag_{lag}_acc" in m
 
 
 def test_cued_mode_dump_load_roundtrip():
-    env = CuedModeEnv(seed=1, input_size=10, length=40, hold=16, period=4)
+    env = _env(1, length=40)
     env.reset()
     for _ in range(6):
         env.observe()
     blob = env.dump_state()
-    other = CuedModeEnv(seed=1, input_size=10, length=40, hold=16, period=4)
+    other = _env(1, length=40)
     other.load_state(blob)
     assert other.t == env.t
     assert other._last_symbol == env._last_symbol
     assert other._last_mode == env._last_mode
+    assert other._modes == env._modes
     assert torch.equal(other._last_obs, env._last_obs)

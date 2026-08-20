@@ -35,6 +35,7 @@ def write_run(
     run_source_hash: str,
     run_protocol_hash: str,
     write_checkpoint: bool = True,
+    extra_metrics: Dict[str, Any] | None = None,
 ) -> Dict[str, Any]:
     out_dir.mkdir(parents=True, exist_ok=True)
     if write_checkpoint:
@@ -84,6 +85,7 @@ def write_run(
         "cumulative_activation_count": compute["cumulative_activation_count"],
         "trace_capped": float(compute["trace_capped"]),
         **organism.kernel.traces.actuator_metrics(),
+        **(extra_metrics or {}),
     }
 
     manifest = {

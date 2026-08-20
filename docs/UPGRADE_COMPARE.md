@@ -47,8 +47,11 @@ include Output attractor stats (`n_unique_patterns`, `dominant_period`,
 The period-4 clock (`signal_prediction`) is a substrate test, not an
 organism test. Developmental memory work uses `cued_mode`
 (`experiments/v2-009-cued-mode.yaml`): two cycles, cue only at a mode
-switch. Do not resume the 3×5000 clock ladder. `--live` does not change
-hashes (`docs/LIVE_MONITOR.md`).
+switch, stretch lengths jittered from the env seed (not a period-32
+clock). Reports include uncued-ambiguous accuracy and memory-lag
+curves. `python main.py run` also writes Output attractor stats.
+Do not resume the 3×5000 clock ladder. `--live` does not change hashes
+(`docs/LIVE_MONITOR.md`).
 
 Reports include per-field `saturation_frac` (end and mean over outer
 steps), an `impulse_decay.json` probe, and geometry rebuild stats

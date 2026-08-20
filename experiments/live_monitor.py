@@ -208,7 +208,9 @@ def _story_lines(
         lines.append(f"    next is   {view['target_symbol']}")
         if view.get("mode"):
             cue = "cue ON" if view.get("cued") else "cue off"
-            lines.append(f"    mode      {view['mode']} ({cue})")
+            since = view.get("since_cue")
+            lag = f", +{since} after cue" if since is not None else ""
+            lines.append(f"    mode      {view['mode']} ({cue}{lag})")
     else:
         lines.append("    (no symbol view for this environment)")
     lines.append("")
@@ -365,6 +367,7 @@ def _cued_mode_view(env: Any, output: Optional[torch.Tensor]) -> dict[str, Any]:
     symbol = int(getattr(env, "_last_symbol", 0) or 0)
     mode = str(getattr(env, "_last_mode", "A") or "A")
     cued = bool(getattr(env, "_last_cued", False))
+    since = int(getattr(env, "_last_since_cue", 0) or 0)
     t_now = int(getattr(env, "t", 1)) - 1
     nxt = env._symbol_at(t_now + 1) if hasattr(env, "_symbol_at") else symbol
     view = {
@@ -379,6 +382,7 @@ def _cued_mode_view(env: Any, output: Optional[torch.Tensor]) -> dict[str, Any]:
         "env_bar": f"mode {mode} cue={'ON' if cued else 'off'}",
         "mode": mode,
         "cued": cued,
+        "since_cue": since,
     }
     if output is not None and output.numel():
         payload = max(1, int(output.numel()) - 2)

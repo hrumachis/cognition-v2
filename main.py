@@ -276,6 +276,7 @@ def simulate(
     metrics_rows: list | None = None,
     checkpoint_every: int = 0,
     checkpoint_fn: Any = None,
+    output_log: list | None = None,
 ) -> list[dict]:
     last_only = bool(getattr(env, "one_action_per_step", False))
     if skip_reset:
@@ -293,6 +294,8 @@ def simulate(
             chosen = outputs[-1:] if last_only and outputs else outputs
             last_events: list[Any] = []
             last_output = chosen[-1] if chosen else None
+            if output_log is not None and last_output is not None:
+                output_log.append(last_output.detach().cpu().flatten().clone())
             for payload in chosen:
                 events = env.receive(payload)
                 last_events.extend(events)
@@ -384,6 +387,7 @@ def run_protocol(
     start_step = 0
     skip_reset = False
     metrics_rows: list[dict] = []
+    output_log: list = []
     start_hash = complete_state_hash(organism.kernel)
     arm_name = str(spec.get("name", path.stem))
     seed_n = int(spec.get("seed", 0))
@@ -411,6 +415,7 @@ def run_protocol(
         start_step = int(loaded["completed_step"])
         skip_reset = True
         metrics_rows = list(loaded["metrics_rows"])
+        output_log = list(loaded.get("output_log") or [])
         start_hash = str(loaded.get("start_hash") or start_hash)
     out_dir.mkdir(parents=True, exist_ok=True)
     monitor = None
@@ -442,6 +447,7 @@ def run_protocol(
             target_ticks=ticks,
             inner_ticks=inner,
             metrics_rows=rows,
+            output_log=output_log,
             resume_meta={
                 "kind": "run",
                 "source_hash": run_source_hash,
@@ -467,6 +473,7 @@ def run_protocol(
             metrics_rows=metrics_rows,
             checkpoint_every=checkpoint_every,
             checkpoint_fn=_ckpt if checkpoint_every else None,
+            output_log=output_log,
         )
     except ExperimentInterrupted as exc:
         _ckpt(len(metrics_rows), metrics_rows)
@@ -474,6 +481,8 @@ def run_protocol(
         print(f"Resume with:\n  {resume_command(out_dir, kind='run')}")
         del exc
         return 130
+    from experiments.attractor import attractor_metrics
+
     report = write_run(
         out_dir=out_dir,
         protocol_path=path,
@@ -484,6 +493,7 @@ def run_protocol(
         metrics_rows=metrics_rows,
         run_source_hash=run_source_hash,
         run_protocol_hash=run_protocol_hash,
+        extra_metrics=attractor_metrics(output_log),
     )
     print(json.dumps(report, indent=2))
     print(f"wrote {out_dir}")

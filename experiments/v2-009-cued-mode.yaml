@@ -28,6 +28,7 @@ routing:
   mode: fixed
 environment:
   type: cued_mode
-  hold: 16
+  hold_min: 13
+  hold_max: 31
   period: 4
   length: 1000
