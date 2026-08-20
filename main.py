@@ -32,6 +32,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="cmd", required=True)
     run_p = sub.add_parser("run", help="run an experiment protocol YAML")
     run_p.add_argument("protocol", type=Path)
+    run_p.add_argument("--ticks", type=int, default=None, help="override YAML outer steps")
     _add_observe_flags(run_p)
     sub.add_parser("validate", help="run in-process Phase 0 substrate checks")
     sub.add_parser(
@@ -100,6 +101,7 @@ def main(argv: list[str] | None = None) -> int:
             live=bool(args.live),
             every=int(args.every),
             verbose=bool(args.verbose),
+            ticks=args.ticks,
         )
     if args.cmd == "validate":
         return run_validate()
@@ -285,8 +287,15 @@ def run_protocol(
     live: bool = False,
     every: int = 50,
     verbose: bool = False,
+    ticks: int | None = None,
 ) -> int:
     spec = load_protocol(path)
+    yaml_ticks = int(spec.get("ticks", 32))
+    used_ticks = int(ticks) if ticks is not None else yaml_ticks
+    if ticks is not None:
+        spec = dict(spec)
+        spec["ticks_yaml"] = yaml_ticks
+        spec["ticks"] = used_ticks
     # Freeze provenance before constructing the organism so a long run
     # cannot hash source that was edited after start.
     run_source_hash = source_hash()
@@ -301,7 +310,7 @@ def run_protocol(
         input_size=cfg.input_size,
         **env_spec,
     )
-    ticks = int(spec.get("ticks", 32))
+    ticks = used_ticks
     inner = int(spec.get("inner_ticks", 6))
     start_hash = complete_state_hash(organism.kernel)
     monitor = None

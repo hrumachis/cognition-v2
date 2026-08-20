@@ -35,6 +35,10 @@ def write_run(
 
     proto_copy = out_dir / "protocol.yaml"
     shutil.copyfile(protocol_path, proto_copy)
+    if spec.get("ticks_yaml") is not None:
+        (out_dir / "executed_spec.json").write_text(
+            json.dumps(spec, indent=2, default=str), encoding="utf-8"
+        )
 
     end_state = complete_state_hash(organism.kernel)
     end_trace = complete_trace_hash(organism.kernel.traces)
@@ -71,6 +75,8 @@ def write_run(
         "end_state_hash": end_state,
         "end_trace_hash": end_trace,
         "clock": organism.kernel.clock,
+        "ticks": spec.get("ticks"),
+        "ticks_yaml": spec.get("ticks_yaml"),
         "created_utc": datetime.now(timezone.utc).isoformat(),
     }
     report = {

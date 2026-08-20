@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from io import StringIO
 
 import torch
@@ -25,9 +26,12 @@ def test_parse_seed_list_and_compare_upgrade_cli():
     assert args.live is True
     assert args.every == 10
     assert args.verbose is True
-    run_args = build_parser().parse_args(["run", "experiments/v2-008-R.yaml", "--live"])
+    run_args = build_parser().parse_args(
+        ["run", "experiments/v2-008-R.yaml", "--live", "--ticks", "1000"]
+    )
     assert run_args.live is True
     assert run_args.every == 50
+    assert run_args.ticks == 1000
 
 
 def test_signal_prediction_view_reads_blocks():
@@ -67,6 +71,22 @@ def test_live_monitor_does_not_change_state_or_trace_hash():
     assert "Cognition v2" in live_text
     assert "CORE" in live_text
     assert "GEOMETRY" in live_text
+
+
+def test_live_activity_survives_trace_buffer_overflow():
+    org = Organism(tiny_config(5))
+    org.kernel.traces.capacity = 20
+    env = SignalPredictionEnv(seed=5, input_size=4, period=4, length=40)
+    buf = StringIO()
+    monitor = LiveMonitor(enabled=True, every=1, stream=buf, seed=5, arm="B")
+    simulate(org, env, ticks=12, inner=3, live=monitor)
+    assert len(org.kernel.traces.events) <= 20
+    text = buf.getvalue()
+    deltas = [int(m.group(1)) for m in re.finditer(r"activations\s+: \+(\d+)", text)]
+    signal_deltas = [int(m.group(1)) for m in re.finditer(r"signals\s+: \+(\d+)", text)]
+    assert len(deltas) >= 2
+    assert any(v > 0 for v in deltas[-3:])
+    assert any(v > 0 for v in signal_deltas[-3:])
 
 
 def test_live_monitor_does_not_append_traces():

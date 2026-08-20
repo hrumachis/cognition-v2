@@ -36,7 +36,8 @@ class LiveMonitor:
         self.stream = stream if stream is not None else sys.stdout
         self.arm = arm
         self.seed = seed
-        self._trace_cursor = 0
+        self._last_signal_count = 0
+        self._last_activation_counts: dict[int, int] = {}
 
     def maybe_emit(
         self,
@@ -65,26 +66,27 @@ class LiveMonitor:
             arm=self.arm,
             seed=self.seed,
             verbose=self.verbose,
-            new_acts=self._new_trace_counts(organism),
+            new_acts=self._new_counts(organism),
         )
         self.stream.write(frame)
         if not frame.endswith("\n"):
             self.stream.write("\n")
         self.stream.flush()
 
-    def _new_trace_counts(self, organism: Organism) -> dict[str, Any]:
-        events = organism.kernel.traces.events
-        fresh = events[self._trace_cursor :]
-        self._trace_cursor = len(events)
+    def _new_counts(self, organism: Organism) -> dict[str, Any]:
+        """Host-side deltas from cumulative counters. Independent of TraceLog capacity."""
+        current_signals = int(organism.kernel.resources.signal_count)
+        n_sig = current_signals - self._last_signal_count
+        self._last_signal_count = current_signals
         acts: dict[str, int] = {}
-        n_sig = 0
-        for event in fresh:
-            if event.kind == "activation":
-                name = str(event.data.get("module", "?"))
-                acts[name] = acts.get(name, 0) + 1
-            elif event.kind == "signal":
-                n_sig += 1
-        return {"activations": acts, "n_signals": n_sig}
+        for module in organism.kernel.registry:
+            current = int(getattr(module, "_activation_count", 0))
+            previous = int(self._last_activation_counts.get(module.id, 0))
+            delta = current - previous
+            self._last_activation_counts[module.id] = current
+            if delta > 0:
+                acts[module.name] = delta
+        return {"activations": acts, "n_signals": max(0, n_sig)}
 
 
 def format_frame(
